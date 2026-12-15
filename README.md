@@ -84,7 +84,8 @@ flowchart LR
 ```
 
 Gnani Prisma does speech to text, IndicTrans2 translates on the local GPU, Gnani Timbre does text to
-speech. No hosted LLM. Layer by layer: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); why each
+speech. No hosted LLM. ElevenLabs (Scribe and eleven_v3) can replace Gnani for both speech steps,
+chosen by `SAATHI_SPEECH_PROVIDER`; see [Speech providers](#speech-providers). Layer by layer: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); why each
 choice was made: [`docs/DESIGN_FAQ.md`](docs/DESIGN_FAQ.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 Safety layers, in the order a wrong fact would have to get past them:
@@ -124,6 +125,34 @@ Not measured: real phone audio, real delivery customers, a native-speaker review
 quick reply, more than one process, a long soak, and anything in production conditions. The gold-set
 extraction scores are optimistic because the gold texts are written in forms the recognizer was
 observed to produce.
+
+## Speech providers
+
+Speech to text and text to speech sit behind one interface (`saathi/speech.py`), with two
+implementations: Gnani (`saathi/gnani.py`, the default) and ElevenLabs (`saathi/elevenlabs.py`, Scribe
+for speech to text, eleven_v3 for speech). `SAATHI_SPEECH_PROVIDER=elevenlabs` switches both steps.
+Translation, fact extraction and every safety layer above are the same for both, and so are the
+public-mode budget, the kill switch and the retry rules.
+
+The two were compared on the 20 core-language clips of the guided-demo set (bn, en, hi, kn), with
+expected facts written before either run and scored by the same extractor
+([provider_benchmark.md](eval/results/provider_benchmark.md), reproducible offline with
+`scripts/provider_benchmark.py`). Each provider spoke the clips with its own voices and transcribed
+them with its own recogniser, so this compares two whole speech stacks, not two recognisers on the
+same audio, and n is small.
+
+| | ElevenLabs | Gnani |
+|---|---|---|
+| Clips with exactly the expected facts | 15 of 20 | 14 of 18 (2 not built: Gnani 504) |
+| Counting a right landmark written in Latin script ("school" for "स्कूल") | 18 of 20 | 14 of 18 |
+
+They fail differently. Gnani lost English ordinals ("fourth main" came back as "1/4 main" or "mail")
+on three English or code-mixed clips. Scribe wrote English address words in Latin letters inside
+Hindi and Kannada sentences, which the extractor already reads, heard Kannada "block" as "Black"
+once, and with no language given it detected the wrong language on 3 of 20 clips. On one of those
+it wrote a Kannada clip in Tamil script and every fact was lost. The ElevenLabs client therefore
+always sends the language, which Saathi knows for each speaker. That fix has not been re-measured.
+Not measured for ElevenLabs: latency, cost per turn, noise, real phone audio, the six beta languages.
 
 ## Product
 

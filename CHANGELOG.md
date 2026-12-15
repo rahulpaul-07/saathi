@@ -3,6 +3,20 @@
 User-facing changes, newest first. Evaluation numbers live in [`docs/EVAL.md`](docs/EVAL.md) and
 the reasons for design choices in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
+## 2026-12-15
+
+- ElevenLabs can now do both speech steps. `SAATHI_SPEECH_PROVIDER=elevenlabs` (with
+  `ELEVENLABS_API_KEY`) uses Scribe for speech to text and eleven_v3 for the listener's audio, with
+  one native voice per language (override with `SAATHI_ELEVENLABS_VOICES`). Gnani stays the default.
+  Only the chosen provider's key is required at start-up.
+- New comparison of the two on the 20 core-language demo clips:
+  [eval/results/provider_benchmark.md](eval/results/provider_benchmark.md). 15 of 20 exact for
+  ElevenLabs, 14 of 18 for Gnani; 18 of 20 for ElevenLabs when a right landmark in Latin script
+  counts. Each provider used its own speech, so the audio differs between the columns.
+- The ElevenLabs client always tells Scribe the speaker's language, after automatic detection wrote
+  one Kannada clip in Tamil script and lost all of its facts. Not yet re-measured with the language
+  sent.
+
 ## 2026-11-15
 
 From the live test with a native Kannada speaker on 14 November (details in the README and

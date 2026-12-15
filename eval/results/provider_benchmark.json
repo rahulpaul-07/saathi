@@ -1,0 +1,246 @@
+{
+ "run": {
+  "date": "2026-12-15",
+  "what": "The 20 core-language clips (bn, en, hi, kn) of demo/clip_set.json, each spoken by ElevenLabs text to speech and transcribed by ElevenLabs Scribe; Gnani transcripts are the stored held-out first pass of 2026-11-07 (Gnani Timbre speech, Gnani Prisma transcripts).",
+  "elevenlabs_tts_model": "eleven_v3",
+  "elevenlabs_stt_model": "scribe_v1",
+  "elevenlabs_route": "ElevenLabs flows (elevenlabs.io/app/flows): each clip generated, saved as an mp3 asset, then transcribed from that asset. No language was passed to Scribe (the flow's speech-to-text node has no such field), so Scribe detected it.",
+  "voices": {
+   "bn": "X6OHwH8jc33a0rtp18ly",
+   "en": "Qt0JjmIPLokVf2q0ML7j",
+   "hi": "19PfnPVFeLGm5WqtGCuz",
+   "kn": "FrqU7HVGE3hmWhZVXReZ",
+   "te": "OAuTp5xTXfv5rUXOVbiY",
+   "gu": "6dSzvkcsQrGHqqwokyGp",
+   "ml": "ofVWZnMIJqHkpcV7IBbM",
+   "mr": "GaxR6t2hatuzSu3oijFW",
+   "pa": "WzISoHpydvAl7sH7AsCH",
+   "ta": "OlpibLCXEWiqq98PNHI7"
+  },
+  "not_measured": "latency, cost per turn, real phone audio, noise, the six beta languages"
+ },
+ "clips": [
+  {
+   "id": "bn-street",
+   "lang": "bn",
+   "elevenlabs": {
+    "transcript": "দ্বিতীয় ক্রস চতুর্থ মেইন গেট নাম্বার তিন মন্দিরের কাছে",
+    "detected_language": "ben"
+   },
+   "gnani": {
+    "transcript": "দ্বিতীয় ক্রস চতুর্থ মেইন গেট নম্বর তিন মন্দিরের কাছে"
+   }
+  },
+  {
+   "id": "bn-apartment",
+   "lang": "bn",
+   "elevenlabs": {
+    "transcript": "ব্লক দুই, তৃতীয় তলা, ফ্ল্যাট বারো",
+    "detected_language": "ben"
+   },
+   "gnani": {
+    "transcript": null,
+    "note": "not built: Gnani returned 504 on 2026-11-07"
+   }
+  },
+  {
+   "id": "bn-correction",
+   "lang": "bn",
+   "elevenlabs": {
+    "transcript": "তৃতীয় ক্রস পঞ্চম মেইন গেট নাম্বার চার। দুঃখিত গেট নাম্বার দুই চার না",
+    "detected_language": "ben"
+   },
+   "gnani": {
+    "transcript": "তৃতীয় ক্রস পঞ্চম মেইন গেট নম্বর চার দুঃখিত গেট নম্বর দুই চার না"
+   }
+  },
+  {
+   "id": "bn-mixed",
+   "lang": "bn",
+   "elevenlabs": {
+    "transcript": "ভাই fourth cross third main gate number one স্কুলের সামনে",
+    "detected_language": "ben"
+   },
+   "gnani": {
+    "transcript": null,
+    "note": "not built: Gnani returned 504 on 2026-11-07"
+   }
+  },
+  {
+   "id": "bn-landmark",
+   "lang": "bn",
+   "elevenlabs": {
+    "transcript": "গেট নাম্বার পাঁচ। বাস স্টপের সামনে, ফার্মেসির পিছনে।",
+    "detected_language": "ben"
+   },
+   "gnani": {
+    "transcript": "গেট নম্বর পাঁচ বাস স্টপের সামনে ফার্মেসির পিছনে"
+   }
+  },
+  {
+   "id": "en-street",
+   "lang": "en",
+   "elevenlabs": {
+    "transcript": "Second cross, fourth main, gate number three, near the temple.",
+    "detected_language": "eng"
+   },
+   "gnani": {
+    "transcript": "2nd cross 1/4 main gate number three near the temple"
+   }
+  },
+  {
+   "id": "en-apartment",
+   "lang": "en",
+   "elevenlabs": {
+    "transcript": "Block two, third floor, flat 12",
+    "detected_language": "eng"
+   },
+   "gnani": {
+    "transcript": "block two 3rd floor flat 12"
+   }
+  },
+  {
+   "id": "en-correction",
+   "lang": "en",
+   "elevenlabs": {
+    "transcript": "Third cross, fifth main, gate number four. Sorry, gate number two, not four.",
+    "detected_language": "eng"
+   },
+   "gnani": {
+    "transcript": "3rd cross 5th mail gate number four sorry gate number two not four"
+   }
+  },
+  {
+   "id": "en-mixed",
+   "lang": "en",
+   "elevenlabs": {
+    "transcript": "भैया fourth cross third main gate number one opposite the school okay",
+    "detected_language": "eng"
+   },
+   "gnani": {
+    "transcript": "bhaiya 1/4 cross 3rd main gate number one opposite the school ok"
+   }
+  },
+  {
+   "id": "en-landmark",
+   "lang": "en",
+   "elevenlabs": {
+    "transcript": "Gate number five, opposite the bus stop behind the pharmacy",
+    "detected_language": "eng"
+   },
+   "gnani": {
+    "transcript": "gate number five opposite the bus stop behind the pharmacy"
+   }
+  },
+  {
+   "id": "hi-street",
+   "lang": "hi",
+   "elevenlabs": {
+    "transcript": "दूसरे cross, चौथे main, gate number तीन, मंदिर के पास।",
+    "detected_language": "hin"
+   },
+   "gnani": {
+    "transcript": "2nd क्रॉस 4th मेन गेट नंबर 3 मंदिर के पास"
+   }
+  },
+  {
+   "id": "hi-apartment",
+   "lang": "hi",
+   "elevenlabs": {
+    "transcript": "Block दो, तीसरी मंजिल, Flat 12",
+    "detected_language": "mar"
+   },
+   "gnani": {
+    "transcript": "ब्लॉक दो, 3rd मंज़िल, फ्लैट बारह।"
+   }
+  },
+  {
+   "id": "hi-correction",
+   "lang": "hi",
+   "elevenlabs": {
+    "transcript": "तीसरे cross, पांचवे main, gate number चार। Sorry, gate number दो, चार नहीं।",
+    "detected_language": "hin"
+   },
+   "gnani": {
+    "transcript": "3rd क्रॉस 5वें मेन गेट नंबर 4 सॉरी गेट नंबर 2 4 नहीं"
+   }
+  },
+  {
+   "id": "hi-mixed",
+   "lang": "hi",
+   "elevenlabs": {
+    "transcript": "भैया fourth cross third main gate number one school के सामने।",
+    "detected_language": "hin"
+   },
+   "gnani": {
+    "transcript": "भैया 4 क्रॉस 3 मेन गेट नंबर वन स्कूल के सामने"
+   }
+  },
+  {
+   "id": "hi-landmark",
+   "lang": "hi",
+   "elevenlabs": {
+    "transcript": "Gate number पांच, bus stop के सामने, pharmacy के पीछे।",
+    "detected_language": "hin"
+   },
+   "gnani": {
+    "transcript": "गेट नंबर 5 बस स्टॉप के सामने फार्मेसी के पीछे"
+   }
+  },
+  {
+   "id": "kn-wrong-translation",
+   "lang": "kn",
+   "elevenlabs": {
+    "transcript": "ನಮ್ಮ ಮನೆ ಎರಡನೇ ಕ್ರಾಸ್ ಮೂರನೇ main gate number ಎರಡು ಹತ್ತಿರ opposite ಗಣೇಶ ದೇವಸ್ಥಾನ.",
+    "detected_language": "kan"
+   },
+   "gnani": {
+    "transcript": "ನಮ್ಮ ಮನೆ ಎರಡನೇ ಕ್ರಾಸ್ ಮೂರನೇ ಮೇನ್ ಗೇಟ್ ನಂಬರ್ ಎರಡು ಹತ್ತಿರ ಆಪೋಸಿಟ್ ಗಣೇಶ ದೇವಸ್ಥಾನ"
+   }
+  },
+  {
+   "id": "kn-apartment",
+   "lang": "kn",
+   "elevenlabs": {
+    "transcript": "Black ಎರಡು ಮೂರನೇ ಮಹಡಿ Flat ಹನ್ನೆರಡು",
+    "detected_language": "kan"
+   },
+   "gnani": {
+    "transcript": "ಬ್ಲಾಕ್ ಎರಡು ಮೂರನೇ ಮಹಡಿ ಫ್ಲ್ಯಾಟ್ ಹನ್ನೆರಡು"
+   }
+  },
+  {
+   "id": "kn-gate-correction",
+   "lang": "kn",
+   "elevenlabs": {
+    "transcript": "ಕ್ಷಮಿಸಿ, gate number ಎರಡು",
+    "detected_language": "kan"
+   },
+   "gnani": {
+    "transcript": "ಕ್ಷಮಿಸಿ ಗೇಟ್ ನಂಬರ್ ಎರಡು"
+   }
+  },
+  {
+   "id": "kn-mixed",
+   "lang": "kn",
+   "elevenlabs": {
+    "transcript": "ಅಣ್ಣ fourth cross third main gate number one school ಎದುರು.",
+    "detected_language": "eng"
+   },
+   "gnani": {
+    "transcript": "ಅಣ್ಣ ಫೋರ್ಥ್ ಕ್ಲಾಸ್ ಥರ್ಡ್ ಮೇನ್ ಗೇಟ್ ನಂಬರ್ ಒನ್ ಸ್ಕೂಲ್ ಎದುರು"
+   }
+  },
+  {
+   "id": "kn-bakery",
+   "lang": "kn",
+   "elevenlabs": {
+    "transcript": "மூன்றே cross, ஐந்தே main, gate number நாலு bakery பக்கம்.",
+    "detected_language": "tam"
+   },
+   "gnani": {
+    "transcript": "ಮೂರನೇ ಕ್ರಾಸ್ ಐದನೇ ಮೇನ್ ಗೇಟ್ ನಂಬರ್ ನಾಲ್ಕು ಬೇಕರಿ ಪಕ್ಕ"
+   }
+  }
+ ]
+}

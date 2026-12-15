@@ -17,7 +17,8 @@ from saathi.catalog_routes import catalog_router
 from saathi.config import Settings, get_settings
 from saathi.demo import demo_router
 from saathi.demobundle import load_bundle
-from saathi.gnani import GnaniClient, GnaniError, LiveSpeechUnavailable
+from saathi.elevenlabs import ElevenLabsClient
+from saathi.gnani import GnaniClient
 from saathi.languages import LANGUAGES
 from saathi.pipeline import (
     NoSpeechError,
@@ -33,6 +34,7 @@ from saathi.ratelimit import SlidingWindowLimiter
 from saathi.room_routes import TimingsOut, live_paused_detail, room_router
 from saathi.rooms import RoomManager
 from saathi.security_headers import CspMiddleware, content_security_policy
+from saathi.speech import LiveSpeechUnavailable, SpeechClient, SpeechError
 from saathi.static_files import RevalidatedStaticFiles
 from saathi.translate import RoutingTranslator, Translator
 
@@ -50,15 +52,24 @@ STATIC_DIR = Path(__file__).parent / "static"
 mimetypes.add_type("text/javascript", ".js")
 
 
-async def warm_up_tts(gnani: GnaniClient) -> None:
+async def warm_up_tts(gnani: SpeechClient) -> None:
     """Make one short throwaway TTS call. A failure is logged, never fatal: the app works cold."""
     language = LANGUAGES[WARM_TTS_LANGUAGE]
     try:
         await gnani.synthesize("Ready.", language.gnani_code, language.tts_voice)
-    except GnaniError as exc:
+    except SpeechError as exc:
         log.warning("TTS warm-up failed (status %s); the first real call will be slow", exc.status)
     else:
         log.info("TTS warmed up")
+
+
+def make_speech_client(
+    settings: Settings, before_attempt: Callable[[], None] | None = None
+) -> SpeechClient:
+    """The provider named by SAATHI_SPEECH_PROVIDER. Both share the budget gate and retry rules."""
+    if settings.speech_provider == "elevenlabs":
+        return ElevenLabsClient(settings, before_attempt=before_attempt)
+    return GnaniClient(settings, before_attempt=before_attempt)
 
 
 def _socket_peer(request: Request) -> str:
@@ -77,7 +88,7 @@ class TurnResponse(BaseModel):
 
 def create_app(
     settings: Settings | None = None,
-    gnani: GnaniClient | None = None,
+    gnani: SpeechClient | None = None,
     translator: Translator | None = None,
     rooms: RoomManager | None = None,
 ) -> FastAPI:
@@ -94,7 +105,7 @@ def create_app(
             settings.kill_file,
         )
         resolve_ip = ip_resolver(parse_trusted_proxies(settings.trusted_proxies))
-    gnani = gnani or GnaniClient(settings, before_attempt=gate)
+    gnani = gnani or make_speech_client(settings, before_attempt=gate)
     bundle = load_bundle(settings.demo_bundle_dir) if public else None
     # The guided demo reuses the demo-clip screen, so a loaded bundle turns that screen on.
     demo_input = settings.demo_input or bundle is not None
@@ -210,7 +221,7 @@ def create_app(
             ) from exc
         except LiveSpeechUnavailable as exc:
             raise HTTPException(503, live_paused_detail(exc)) from exc
-        except GnaniError as exc:
+        except SpeechError as exc:
             if exc.status == 429:
                 raise HTTPException(503, "speech service busy, retry shortly") from exc
             raise HTTPException(502, "speech service unavailable") from exc

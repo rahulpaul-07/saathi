@@ -3,16 +3,33 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
-    gnani_api_key: SecretStr
+    # Which speech service does speech to text and text to speech (saathi.speech). Gnani stays the
+    # default; ElevenLabs is the second provider, compared in eval/results/provider_benchmark.md.
+    speech_provider: Literal["gnani", "elevenlabs"] = Field(
+        default="gnani", validation_alias="SAATHI_SPEECH_PROVIDER"
+    )
+    # Required only for the provider in use (checked below).
+    gnani_api_key: SecretStr = SecretStr("")
     gnani_base_url: str = "https://api.vachana.ai"
     gnani_timeout_s: float = 30.0
+    elevenlabs_api_key: SecretStr = SecretStr("")
+    elevenlabs_base_url: str = "https://api.elevenlabs.io"
+    elevenlabs_timeout_s: float = 30.0
+    # Scribe is ElevenLabs' speech to text model; the benchmark ran scribe_v1.
+    elevenlabs_stt_model: str = "scribe_v1"
+    # eleven_v3 is the model the benchmark clips were made with. eleven_flash_v2_5 is the
+    # low-latency choice for a live turn; check its language list for the target first.
+    elevenlabs_tts_model: str = "eleven_v3"
+    # Optional per-language voice override, "kn=<voice_id>,hi=<voice_id>". Unset languages use the
+    # defaults in saathi.elevenlabs.DEFAULT_VOICES.
+    elevenlabs_voices: str = Field(default="", validation_alias="SAATHI_ELEVENLABS_VOICES")
     # 1 = greedy. Slice 5 compares it against beam search on FLORES before it is trusted.
     translator_num_beams: int = Field(default=1, ge=1, le=10)
     # Each turn spends Gnani credits, so the public endpoint is capped per client IP.
@@ -80,7 +97,20 @@ class Settings(BaseSettings):
             raise ValueError("SAATHI_PUBLIC_BASE_URL must look like https://host[:port], no path")
         return value
 
+    @model_validator(mode="after")
+    def _provider_has_a_key(self) -> "Settings":
+        # Fail at start-up, not on the first turn, when the chosen provider has no key.
+        key = {"gnani": self.gnani_api_key, "elevenlabs": self.elevenlabs_api_key}[
+            self.speech_provider
+        ]
+        if not key.get_secret_value():
+            raise ValueError(
+                f"SAATHI_SPEECH_PROVIDER={self.speech_provider} needs "
+                f"{self.speech_provider.upper()}_API_KEY to be set"
+            )
+        return self
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]  # gnani_api_key is read from the environment
+    return Settings()  # API keys are read from the environment

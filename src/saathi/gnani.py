@@ -12,6 +12,8 @@ import httpx
 from saathi.audio import AudioError, finalize_streaming_wav
 from saathi.config import Settings
 from saathi.loudness import normalize_or_passthrough
+from saathi.speech import LiveSpeechUnavailable as _LiveSpeechUnavailable
+from saathi.speech import SpeechError
 
 log = logging.getLogger(__name__)
 
@@ -21,21 +23,19 @@ TTS_MODEL = "timbre-v2.5"
 RETRY_WAIT_S = 1.0
 
 
-class GnaniError(Exception):
-    """Upstream speech API failure. `status` is the upstream HTTP status, 0 for transport errors."""
-
-    def __init__(self, message: str, status: int = 0) -> None:
-        super().__init__(message)
-        self.status = status
+class GnaniError(SpeechError):
+    """Gnani API failure. `status` is the upstream HTTP status, 0 for transport errors."""
 
 
-class LiveSpeechUnavailable(GnaniError):
-    """Live Gnani calls are switched off (kill switch or exhausted daily budget) and no request
-    was sent. `reason` is a short machine-readable word for logs and the response code."""
+class LiveSpeechUnavailable(GnaniError, _LiveSpeechUnavailable):
+    """Live speech calls are switched off (kill switch or exhausted daily budget) and no request
+    was sent. `reason` is a short machine-readable word for logs and the response code.
+
+    Kept a GnaniError so the Gnani-only evaluation scripts still catch it; it is also the shared
+    `saathi.speech.LiveSpeechUnavailable`, so the app catches it for every provider."""
 
     def __init__(self, reason: str) -> None:
-        super().__init__(f"live speech unavailable: {reason}")
-        self.reason = reason
+        _LiveSpeechUnavailable.__init__(self, reason)
 
 
 class GnaniClient:

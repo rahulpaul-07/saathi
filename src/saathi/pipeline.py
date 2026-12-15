@@ -7,11 +7,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from saathi.facts import Fact, extract_facts
-from saathi.gnani import GnaniClient, GnaniError
 from saathi.guard import has_repeated_phrase
 from saathi.landmarks import localize_landmarks
 from saathi.languages import LANGUAGES
 from saathi.masking import MaskedTranslation, MaskingMode, translate_masked
+from saathi.speech import SpeechClient, SpeechError
 from saathi.summary import fact_summary
 from saathi.translate import DegenerateTranslationError, Translator
 
@@ -82,7 +82,7 @@ async def run_turn(
     audio: bytes,
     src: str,
     tgt: str,
-    gnani: GnaniClient,
+    gnani: SpeechClient,
     translator: Translator,
     masking_mode: MaskingMode = "current",
 ) -> TurnResult:
@@ -92,7 +92,7 @@ async def run_turn(
     t0 = time.perf_counter()
     try:
         transcript = (await gnani.transcribe(audio, AUDIO_FILENAME, src_lang.gnani_code)).strip()
-    except GnaniError as exc:
+    except SpeechError as exc:
         if 400 <= exc.status < 500 and exc.status != 429:
             raise RecordingRejectedError from exc
         raise

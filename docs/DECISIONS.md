@@ -1156,3 +1156,41 @@ For the author to decide
   nothing and ask the listener to wait for a repeat, or use the plain-text retry above. Whichever is
   chosen, "trust the facts above" has nothing to point at when there are no facts, and "Tap Repeat to
   hear it." replaces the warning when the browser does not start the audio.
+
+## Second speech provider: ElevenLabs (2026-12-15)
+
+Why a second provider. Saathi depended on one speech vendor for both speech steps; one 504 burst on
+7 November left 5 of the 50 demo clips unbuilt. A second provider behind the same interface makes
+that a configuration change, and gives a second measurement of what speech to text does to
+delivery facts.
+
+The seam. `saathi/speech.py` holds `SpeechClient` (transcribe, synthesize, aclose), `SpeechError`
+and `LiveSpeechUnavailable`. `GnaniError` and the new `ElevenLabsError` are both `SpeechError`, so
+the pipeline, the room routes and the app catch one type, and a 4xx from either provider still means
+"record again". Rejected alternative: an `if provider == ...` inside the pipeline, which would have
+spread the vendor through the turn logic. The parameter is still named `gnani` in `create_app` and
+the routes, to keep the existing tests and the change small.
+
+Choices in the client, each with the reason:
+- The language is always sent to Scribe. Saathi knows it, and on the benchmark automatic detection
+  was wrong on 3 of 20 clips, one of them fatal (Kannada written in Tamil script). Rejected: leaving
+  detection on for code-mixed speech, where it chose English for a Kannada clip.
+- Raw PCM is requested and wrapped into WAV in the client, then run through the same loudness
+  normalisation as Gnani audio, so the browser and the volume do not change with the provider.
+- One native voice per language from the ElevenLabs library, overridable by environment. The Gnani
+  voice name the pipeline passes is ignored rather than mapped, because the two catalogues share
+  nothing. Library voices may need a paid ElevenLabs plan through the API; this was not checked.
+- eleven_v3 as the default speech model because the benchmark clips were made with it. For a live
+  turn eleven_flash_v2_5 is the latency choice, but its Indian-language coverage was not checked.
+
+What the benchmark can and cannot claim (eval/results/provider_benchmark.md). Each provider spoke
+and transcribed its own clips, so a failure can come from either step; n = 20 and 18. The ElevenLabs
+clips were made in ElevenLabs flows (generate, save as an asset, transcribe the asset). Transcribing the generated node directly returned the input text with the
+speech model's own timings at zero cost, so those results were discarded and every transcript in
+the file comes from a stored audio asset.
+
+For the author to decide
+- Whether Latin-script landmarks ("school") should be shown as they are, or respelt in the
+  speaker's script before they reach the card.
+- Whether to route by language (for example English and code-mixed turns to Scribe) once a run with
+  the language sent exists.

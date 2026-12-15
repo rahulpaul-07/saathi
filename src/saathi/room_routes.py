@@ -21,7 +21,6 @@ from saathi.card import ChipAction
 from saathi.chrome import CHROME
 from saathi.demobundle import DemoBundle, NoDemoMatchError
 from saathi.facts import Fact, FactKind
-from saathi.gnani import GnaniClient, GnaniError, LiveSpeechUnavailable
 from saathi.labels import chip_label
 from saathi.languages import LANGUAGES
 from saathi.masking import MaskingMode
@@ -50,6 +49,7 @@ from saathi.rooms import (
     Session,
     other,
 )
+from saathi.speech import LiveSpeechUnavailable, SpeechClient, SpeechError
 from saathi.translate import Translator
 from saathi.unavailable import translation_unavailable_text, unavailable_text
 
@@ -202,7 +202,7 @@ def _sse(event: Event) -> str:
 
 def room_router(
     manager: RoomManager,
-    gnani: GnaniClient,
+    gnani: SpeechClient,
     translator: Translator,
     room_limit_per_minute: int,
     turn_limit_per_minute: int,
@@ -369,7 +369,7 @@ def room_router(
             ) from exc
         except LiveSpeechUnavailable as exc:
             raise HTTPException(503, live_paused_detail(exc)) from exc
-        except GnaniError as exc:
+        except SpeechError as exc:
             if exc.status == 429:
                 raise HTTPException(503, "speech service busy, retry shortly") from exc
             raise HTTPException(
@@ -482,7 +482,7 @@ def room_router(
                 )
             audio_id = manager.store_audio(room, phrase_audio[key])
             data["audio_path"] = f"/rooms/{room.code}/turns/{audio_id}/audio"
-        except GnaniError:
+        except SpeechError:
             log.warning("quick reply audio unavailable lang=%s", peer.language)  # text still sent
         manager.publish(room, recipient, Event("quick_reply", data))
 
