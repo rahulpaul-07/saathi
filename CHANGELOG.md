@@ -3,6 +3,15 @@
 User-facing changes, newest first. Evaluation numbers live in [`docs/EVAL.md`](docs/EVAL.md) and
 the reasons for design choices in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
+## 2026-12-16
+
+- `scripts/elevenlabs_eval.py`: live ElevenLabs runs through Saathi's own client. `bench` re-runs
+  the 20 core clips with the language sent (as the app does) and detected, on the same audio;
+  `latency` times the first audio byte per text to speech model and language; `recordings` scores
+  real phone recordings with every provider that has a key, on the same file. Each run prints its
+  plan and estimated credits and sends nothing without `--yes`. `sheet` prints a reading sheet and
+  a manifest for volunteers ([docs/RECORDING_KIT.md](docs/RECORDING_KIT.md)).
+
 ## 2026-12-15
 
 - ElevenLabs can now do both speech steps. `SAATHI_SPEECH_PROVIDER=elevenlabs` (with

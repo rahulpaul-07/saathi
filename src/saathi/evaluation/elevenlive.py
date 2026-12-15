@@ -1,0 +1,591 @@
+"""Live ElevenLabs measurements through Saathi's own client. Each one spends credits.
+
+Three runs, each planned and priced first (--dry-run is the default; --yes really sends):
+
+- bench: the 20 core-language clips of demo/clip_set.json, spoken by ElevenLabs and transcribed
+  twice from the same audio, once the way the app does it (language passed, through
+  ElevenLabsClient) and once with Scribe detecting the language. The 2026-12-15 benchmark could
+  only do the second; this run shows what passing the language changes.
+- latency: time to the first audio byte and to the last, per text to speech model and language,
+  on the streaming endpoint. A model that refuses a language is recorded with its status.
+- recordings: people reading clip-set sentences into a phone (eval/audio/recordings, never
+  committed). Every provider with a key transcribes the same file, so unlike the synthetic runs
+  both recognisers hear the same audio.
+
+Results go to eval/results/elevenlabs_*.json and .md. The API key is read from ELEVENLABS_API_KEY
+(.env works); nothing here logs it or a response body.
+"""
+
+import argparse
+import asyncio
+import csv
+import json
+import os
+import statistics
+import time
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from saathi.config import Settings
+from saathi.elevenlabs import DEFAULT_VOICES, STT_PATH, TTS_PATH, ElevenLabsClient
+from saathi.evaluation.demoset import SetClip, compare_facts, load_clip_set
+from saathi.facts import extract_facts
+from saathi.languages import LANGUAGES
+from saathi.speech import SpeechClient, SpeechError
+
+CORE = ("bn", "en", "hi", "kn")
+TTS_MODELS = ("eleven_v3", "eleven_multilingual_v2", "eleven_flash_v2_5")
+# Flash is billed at half a credit per character; the others at one (ElevenLabs pricing page).
+CREDITS_PER_CHAR = {"eleven_flash_v2_5": 0.5}
+# Scribe is billed by audio length; a 4-6 s clip cost 20-80 credits in the 2026-12-15 run.
+STT_CREDITS_ESTIMATE = 60
+ISO3 = {
+    "bn": "ben", "en": "eng", "hi": "hin", "kn": "kan", "te": "tel",
+    "ta": "tam", "ml": "mal", "mr": "mar", "gu": "guj", "pa": "pan",
+}  # fmt: skip
+# English loanword -> the native spellings the clip cards use for it (seen in the 2026-12-15 run).
+LATIN_SAME: dict[str, tuple[str, ...]] = {
+    "school": ("स्कूल", "ಸ್ಕೂಲ್", "স্কুল"),
+    "bus stop": ("बस स्टॉप", "বাস স্টপ"),
+    "pharmacy": ("फार्मेसी", "ফার্মেসি"),
+}
+MANIFEST_COLUMNS = ("file", "clip_id", "speaker", "phone", "place")
+
+
+def latin_only(diff: Sequence[str]) -> bool:
+    """True when every difference is a landmark that is the same word in Latin script."""
+    missing = [
+        d.removeprefix("landmark missing: ") for d in diff if d.startswith("landmark missing")
+    ]
+    extra = [d.removeprefix("landmark extra: ") for d in diff if d.startswith("landmark extra")]
+    if not diff or len(missing) + len(extra) != len(diff) or len(missing) != len(extra):
+        return False
+    return all(
+        any(m.startswith(n) for n in LATIN_SAME.get(e, ()))
+        for m, e in zip(missing, extra, strict=True)
+    )
+
+
+def verdict(diff: Sequence[str]) -> str:
+    if not diff:
+        return "MATCH"
+    return ("Latin landmark: " if latin_only(diff) else "MISMATCH: ") + "; ".join(diff)
+
+
+def score(clip: SetClip, transcript: str) -> list[str]:
+    return compare_facts(clip.expected, extract_facts(transcript, clip.lang))
+
+
+def ms_since(t0: float) -> int:
+    return round((time.perf_counter() - t0) * 1000)
+
+
+async def scribe_auto(
+    http: httpx.AsyncClient, audio: bytes, filename: str, model: str
+) -> tuple[str, str]:
+    """Scribe with no language given: (text, detected ISO 639-3 code). The app never does this;
+    it is the comparison point the earlier benchmark was stuck with."""
+    response = await http.post(
+        STT_PATH,
+        files={"file": (filename, audio)},
+        data={"model_id": model, "tag_audio_events": "false"},
+    )
+    if response.status_code != 200:
+        raise SpeechError(f"speech to text error {response.status_code}", response.status_code)
+    body = response.json()
+    return str(body.get("text", "")), str(body.get("language_code", ""))
+
+
+# --- bench --------------------------------------------------------------------------------------
+
+
+@dataclass
+class BenchRow:
+    id: str
+    lang: str
+    expected: str
+    forced: str
+    forced_ms: int
+    auto: str
+    auto_lang: str
+    auto_ms: int
+    forced_diff: list[str]
+    auto_diff: list[str]
+
+
+def bench_clips(clip_path: Path) -> list[SetClip]:
+    return [c for c in load_clip_set(clip_path) if c.lang in CORE]
+
+
+def bench_plan(clips: Sequence[SetClip], tts_model: str) -> dict[str, Any]:
+    chars = sum(len(c.text) for c in clips)
+    tts = round(chars * CREDITS_PER_CHAR.get(tts_model, 1.0))
+    stt = 2 * len(clips) * STT_CREDITS_ESTIMATE
+    return {
+        "clips": len(clips),
+        "calls": 3 * len(clips),
+        "credits_estimate": tts + stt,
+        "note": "audio already in the cache is not generated again",
+    }
+
+
+async def run_bench(
+    eleven: ElevenLabsClient,
+    http: httpx.AsyncClient,
+    clips: Sequence[SetClip],
+    audio_dir: Path,
+    stt_model: str,
+) -> list[BenchRow]:
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for clip in clips:
+        wav_path = audio_dir / f"{clip.id}.wav"
+        if not wav_path.exists():
+            wav_path.write_bytes(await eleven.synthesize(clip.text, clip.lang, voice=""))
+        audio = wav_path.read_bytes()
+        t0 = time.perf_counter()
+        forced = await eleven.transcribe(audio, wav_path.name, LANGUAGES[clip.lang].gnani_code)
+        forced_ms = ms_since(t0)
+        t0 = time.perf_counter()
+        auto, auto_lang = await scribe_auto(http, audio, wav_path.name, stt_model)
+        auto_ms = ms_since(t0)
+        rows.append(
+            BenchRow(
+                id=clip.id,
+                lang=clip.lang,
+                expected=", ".join(f"{e.kind} {e.value}" for e in clip.expected),
+                forced=forced,
+                forced_ms=forced_ms,
+                auto=auto,
+                auto_lang=auto_lang,
+                auto_ms=auto_ms,
+                forced_diff=score(clip, forced),
+                auto_diff=score(clip, auto),
+            )
+        )
+        print(f"  {clip.id}: forced {verdict(rows[-1].forced_diff)[:5]}, auto {auto_lang}")
+    return rows
+
+
+def bench_report(rows: Sequence[BenchRow], tts_model: str, stt_model: str) -> str:
+    n = len(rows)
+
+    def ok(diff: list[str], latin: bool) -> bool:
+        return not diff or (latin and latin_only(diff))
+
+    wrong = [r.id for r in rows if r.auto_lang != ISO3[r.lang]]
+    lines = [
+        f"# ElevenLabs through Saathi's client, core languages ({date.today().isoformat()})",
+        "",
+        "Generated by `scripts/elevenlabs_eval.py bench`. The 20 core-language clips of "
+        f"`demo/clip_set.json`, spoken by ElevenLabs ({tts_model}) and transcribed by Scribe "
+        f"({stt_model}) twice from the same file: with the language passed, as the app does, "
+        "and with Scribe left to detect it. Synthetic speech, no noise.",
+        "",
+        "| | Language passed (the app) | Language detected |",
+        "|---|---|---|",
+        f"| Exact match, strict rule | {sum(ok(r.forced_diff, False) for r in rows)} of {n} "
+        f"| {sum(ok(r.auto_diff, False) for r in rows)} of {n} |",
+        f"| Counting a right landmark in Latin script | "
+        f"{sum(ok(r.forced_diff, True) for r in rows)} of {n} | "
+        f"{sum(ok(r.auto_diff, True) for r in rows)} of {n} |",
+        f"| Median transcription time | {median([r.forced_ms for r in rows])} ms | "
+        f"{median([r.auto_ms for r in rows])} ms |",
+        "",
+        f"Detected language wrong on {len(wrong)} of {n}: {', '.join(wrong) or 'none'}.",
+        "",
+        "| id | expected | language passed | detected | language detected |",
+        "|---|---|---|---|---|",
+    ]
+    for r in rows:
+        lines.append(
+            f"| {r.id} | {r.expected} | {verdict(r.forced_diff)} | {r.auto_lang} | "
+            f"{verdict(r.auto_diff)} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def median(values: Sequence[int]) -> int | None:
+    return round(statistics.median(values)) if values else None
+
+
+# --- latency ------------------------------------------------------------------------------------
+
+
+@dataclass
+class LatencyCell:
+    model: str
+    lang: str
+    status: int
+    first_byte_ms: list[int] = field(default_factory=list)
+    total_ms: list[int] = field(default_factory=list)
+    error: str = ""
+
+
+def latency_texts(clip_path: Path, langs: Sequence[str]) -> dict[str, str]:
+    """One sentence per language: the clip set's street clip, so every language says the same."""
+    texts = {c.lang: c.text for c in load_clip_set(clip_path) if c.type == "street"}
+    return {lang: texts[lang] for lang in langs}
+
+
+def latency_plan(texts: dict[str, str], models: Sequence[str], repeats: int) -> dict[str, Any]:
+    credits = sum(
+        len(t) * CREDITS_PER_CHAR.get(m, 1.0) * repeats for t in texts.values() for m in models
+    )
+    return {
+        "calls": len(texts) * len(models) * repeats,
+        "credits_estimate": round(credits),
+        "note": "a model that refuses a language stops after one call",
+    }
+
+
+def error_message(body: bytes) -> str:
+    """The short reason in an ElevenLabs error, which is about the request, never about speech."""
+    try:
+        detail = json.loads(body).get("detail")
+    except (ValueError, AttributeError):
+        return ""
+    if isinstance(detail, dict):
+        return str(detail.get("message", detail.get("status", "")))[:160]
+    return str(detail or "")[:160]
+
+
+async def time_tts(
+    http: httpx.AsyncClient, voice: str, text: str, model: str
+) -> tuple[int, int, int, str]:
+    """(status, ms to first audio byte, ms to last byte, error) for one streamed request."""
+    t0 = time.perf_counter()
+    first = 0
+    async with http.stream(
+        "POST",
+        TTS_PATH.format(voice_id=voice) + "/stream",
+        params={"output_format": "mp3_44100_128"},
+        json={"text": text, "model_id": model},
+    ) as response:
+        if response.status_code != 200:
+            return response.status_code, 0, 0, error_message(await response.aread())
+        async for chunk in response.aiter_bytes():
+            if chunk and not first:
+                first = ms_since(t0)
+    return 200, first, ms_since(t0), ""
+
+
+async def run_latency(
+    http: httpx.AsyncClient,
+    texts: dict[str, str],
+    models: Sequence[str],
+    repeats: int,
+    voices: dict[str, str],
+) -> list[LatencyCell]:
+    cells = []
+    for model in models:
+        for lang, text in texts.items():
+            cell = LatencyCell(model=model, lang=lang, status=200)
+            for _ in range(repeats):
+                status, first, total, error = await time_tts(http, voices[lang], text, model)
+                if status != 200:
+                    cell.status, cell.error = status, error
+                    break
+                cell.first_byte_ms.append(first)
+                cell.total_ms.append(total)
+            cells.append(cell)
+            shown = median(cell.first_byte_ms) if cell.status == 200 else f"HTTP {cell.status}"
+            print(f"  {model} {lang}: first byte {shown}")
+    return cells
+
+
+def latency_report(cells: Sequence[LatencyCell], repeats: int) -> str:
+    models = list(dict.fromkeys(c.model for c in cells))
+    langs = list(dict.fromkeys(c.lang for c in cells))
+    by = {(c.model, c.lang): c for c in cells}
+
+    def show(cell: LatencyCell) -> str:
+        if cell.status != 200:
+            return f"refused (HTTP {cell.status}){': ' + cell.error if cell.error else ''}"
+        return f"{median(cell.first_byte_ms)} / {median(cell.total_ms)}"
+
+    lines = [
+        f"# Text to speech latency by model and language ({date.today().isoformat()})",
+        "",
+        "Generated by `scripts/elevenlabs_eval.py latency`. Streaming endpoint, mp3 at 44.1 kHz, "
+        f"the clip set's street sentence per language, {repeats} runs each in a row from one "
+        "machine; cells are the median ms to the first audio byte / to the last byte. Network "
+        "time from where the run was made is included, so compare models with each other, not "
+        "with other people's numbers.",
+        "",
+        "| model | " + " | ".join(langs) + " |",
+        "|---|" + "---|" * len(langs),
+    ]
+    for model in models:
+        lines.append(f"| {model} | " + " | ".join(show(by[(model, lang)]) for lang in langs) + " |")
+    return "\n".join(lines) + "\n"
+
+
+# --- recordings ---------------------------------------------------------------------------------
+
+
+@dataclass
+class Recording:
+    file: str
+    clip_id: str
+    speaker: str
+    phone: str
+    place: str
+
+
+@dataclass
+class RecordingRow:
+    file: str
+    clip_id: str
+    lang: str
+    speaker: str
+    phone: str
+    place: str
+    transcripts: dict[str, str]
+    diffs: dict[str, list[str]]
+
+
+def read_manifest(path: Path, clip_ids: set[str]) -> list[Recording]:
+    """manifest.csv beside the audio; every row must name a file and a clip-set id."""
+    with path.open(encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        missing = set(MANIFEST_COLUMNS) - set(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"{path.name} lacks column(s): {', '.join(sorted(missing))}")
+        rows = [Recording(**{k: (r[k] or "").strip() for k in MANIFEST_COLUMNS}) for r in reader]
+    unknown = sorted({r.clip_id for r in rows} - clip_ids)
+    if unknown:
+        raise ValueError(f"unknown clip id(s) in {path.name}: {', '.join(unknown)}")
+    return rows
+
+
+def manifest_template(clips: Sequence[SetClip], langs: Sequence[str], speaker: str) -> str:
+    out = [",".join(MANIFEST_COLUMNS)]
+    for c in clips:
+        if c.lang in langs:
+            out.append(f"{speaker}-{c.id}.wav,{c.id},{speaker},,")
+    return "\n".join(out) + "\n"
+
+
+def reading_sheet(clips: Sequence[SetClip], langs: Sequence[str]) -> str:
+    lines = [
+        "# Reading sheet",
+        "",
+        "Read each line once, as you would say it to a delivery rider on the phone: normal speed, "
+        "no need to be careful. Mixing in English words the way you usually do is welcome. Save "
+        "each recording as <your initials>-<id> (for example s1-kn-street).",
+        "",
+    ]
+    for lang in langs:
+        lines += [f"## {LANGUAGES[lang].name}", ""]
+        lines += [f"- **{c.id}**: {c.text}" for c in clips if c.lang == lang]
+        lines.append("")
+    return "\n".join(lines)
+
+
+async def run_recordings(
+    providers: dict[str, SpeechClient],
+    clips: dict[str, SetClip],
+    recordings: Sequence[Recording],
+    audio_dir: Path,
+) -> list[RecordingRow]:
+    rows = []
+    for rec in recordings:
+        clip = clips[rec.clip_id]
+        audio = (audio_dir / rec.file).read_bytes()
+        transcripts, diffs = {}, {}
+        for name, provider in providers.items():
+            try:
+                text = await provider.transcribe(audio, rec.file, LANGUAGES[clip.lang].gnani_code)
+            except SpeechError as exc:
+                text, diff = "", [f"error {exc.status}"]
+            else:
+                diff = score(clip, text)
+            transcripts[name], diffs[name] = text, diff
+        rows.append(RecordingRow(
+            file=rec.file, clip_id=rec.clip_id, lang=clip.lang, speaker=rec.speaker,
+            phone=rec.phone, place=rec.place, transcripts=transcripts, diffs=diffs,
+        ))  # fmt: skip
+        print(f"  {rec.file}: " + ", ".join(f"{k} {verdict(v)[:5]}" for k, v in diffs.items()))
+    return rows
+
+
+def recordings_report(rows: Sequence[RecordingRow]) -> str:
+    names = list(dict.fromkeys(k for r in rows for k in r.diffs))
+    langs = sorted({r.lang for r in rows})
+    speakers = len({r.speaker for r in rows})
+
+    def count(name: str, subset: Sequence[RecordingRow], latin: bool) -> str:
+        hit = sum(not r.diffs[name] or (latin and latin_only(r.diffs[name])) for r in subset)
+        return f"{hit} of {len(subset)}"
+
+    lines = [
+        f"# Real voices: {len(rows)} phone recordings, {speakers} speakers "
+        f"({date.today().isoformat()})",
+        "",
+        "Generated by `scripts/elevenlabs_eval.py recordings`. People read clip-set sentences "
+        "into their own phones; every provider transcribed the same file with the language "
+        "passed, as the app does. Strict rule, then counting a right landmark in Latin script.",
+        "",
+        "| language | " + " | ".join(names) + " |",
+        "|---|" + "---|" * len(names),
+    ]
+    for lang in [*langs, "all"]:
+        subset = [r for r in rows if lang in ("all", r.lang)]
+        cells = [f"{count(n, subset, False)} / {count(n, subset, True)}" for n in names]
+        lines.append(f"| {lang} | " + " | ".join(cells) + " |")
+    lines += ["", "| file | phone | place | " + " | ".join(names) + " |",
+              "|---|---|---|" + "---|" * len(names)]  # fmt: skip
+    for r in rows:
+        cells = [verdict(r.diffs[n]) for n in names]
+        lines.append(f"| {r.file} | {r.phone} | {r.place} | " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"
+
+
+# --- command line -------------------------------------------------------------------------------
+
+
+def eleven_settings() -> Settings:
+    # These runs need only the ElevenLabs key, whatever provider the app is set to use.
+    os.environ["SAATHI_SPEECH_PROVIDER"] = "elevenlabs"
+    return Settings()
+
+
+def raw_http(settings: Settings) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        base_url=settings.elevenlabs_base_url,
+        timeout=settings.elevenlabs_timeout_s,
+        headers={"xi-api-key": settings.elevenlabs_api_key.get_secret_value()},
+    )
+
+
+def write(results: Path, stem: str, data: Any, report: str) -> None:
+    results.mkdir(parents=True, exist_ok=True)
+    (results / f"{stem}.json").write_text(
+        json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
+    (results / f"{stem}.md").write_text(report, encoding="utf-8")
+    print(f"wrote eval/results/{stem}.json and .md")
+
+
+def confirm(plan: dict[str, Any], yes: bool) -> bool:
+    print(json.dumps(plan, indent=1))
+    if not yes:
+        print("dry run: nothing sent. Add --yes to spend the credits above.")
+    return yes
+
+
+async def amain(args: argparse.Namespace, root: Path) -> int:
+    clip_path = root / "demo/clip_set.json"
+    results = root / "eval/results"
+    if args.command == "sheet":
+        langs = args.langs or list(CORE)
+        clips = load_clip_set(clip_path)
+        print(reading_sheet(clips, langs))
+        print("--- manifest.csv ---")
+        print(manifest_template(clips, langs, args.speaker), end="")
+        return 0
+    if args.command == "bench":
+        clips = bench_clips(clip_path)
+        tts_model = os.environ.get("ELEVENLABS_TTS_MODEL", "eleven_v3")
+        if not confirm(bench_plan(clips, tts_model), args.yes):
+            return 0
+        settings = eleven_settings()
+        eleven, http = ElevenLabsClient(settings), raw_http(settings)
+        try:
+            rows = await run_bench(
+                eleven, http, clips, root / "eval/audio/elevenlabs_bench",
+                settings.elevenlabs_stt_model,
+            )  # fmt: skip
+        finally:
+            await eleven.aclose()
+            await http.aclose()
+        data = {
+            "date": date.today().isoformat(),
+            "tts_model": settings.elevenlabs_tts_model,
+            "stt_model": settings.elevenlabs_stt_model,
+            "rows": [asdict(r) for r in rows],
+        }
+        stt = settings.elevenlabs_stt_model
+        write(
+            results,
+            "elevenlabs_bench",
+            data,
+            bench_report(rows, settings.elevenlabs_tts_model, stt),
+        )
+        return 0
+    if args.command == "latency":
+        texts = latency_texts(clip_path, args.langs or list(CORE))
+        models = args.models or list(TTS_MODELS)
+        if not confirm(latency_plan(texts, models, args.repeats), args.yes):
+            return 0
+        settings = eleven_settings()
+        http = raw_http(settings)
+        try:
+            cells = await run_latency(http, texts, models, args.repeats, DEFAULT_VOICES)
+        finally:
+            await http.aclose()
+        data = {"date": date.today().isoformat(), "repeats": args.repeats,
+                "cells": [asdict(c) for c in cells]}  # fmt: skip
+        write(results, "elevenlabs_latency", data, latency_report(cells, args.repeats))
+        return 0
+    # recordings
+    audio_dir = root / "eval/audio/recordings"
+    clips_by_id = {c.id: c for c in load_clip_set(clip_path)}
+    recordings = read_manifest(audio_dir / "manifest.csv", set(clips_by_id))
+    settings = eleven_settings()
+    providers: dict[str, SpeechClient] = {"elevenlabs": ElevenLabsClient(settings)}
+    if settings.gnani_api_key.get_secret_value():
+        from saathi.gnani import GnaniClient
+
+        providers["gnani"] = GnaniClient(settings)
+    plan = {
+        "recordings": len(recordings),
+        "providers": list(providers),
+        "calls": len(recordings) * len(providers),
+        "elevenlabs_credits_estimate": len(recordings) * STT_CREDITS_ESTIMATE,
+    }
+    if not confirm(plan, args.yes):
+        for p in providers.values():
+            await p.aclose()
+        return 0
+    try:
+        heard = await run_recordings(providers, clips_by_id, recordings, audio_dir)
+    finally:
+        for p in providers.values():
+            await p.aclose()
+    data = {"date": date.today().isoformat(), "rows": [asdict(r) for r in heard]}
+    write(results, "elevenlabs_recordings", data, recordings_report(heard))
+    return 0
+
+
+def main(argv: list[str] | None = None, *, root: Path) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    for name in ("bench", "latency", "recordings"):
+        p = sub.add_parser(name)
+        p.add_argument("--yes", action="store_true", help="really send (spends credits)")
+        if name == "latency":
+            p.add_argument("--models", nargs="+", help=f"default: {' '.join(TTS_MODELS)}")
+            p.add_argument("--langs", nargs="+", help=f"default: {' '.join(CORE)}")
+            p.add_argument("--repeats", type=int, default=3)
+    sheet = sub.add_parser("sheet", help="print a reading sheet and a manifest.csv template")
+    sheet.add_argument("--langs", nargs="+", help=f"default: {' '.join(CORE)}")
+    sheet.add_argument("--speaker", default="s1")
+    args = parser.parse_args(argv)
+    if getattr(args, "langs", None):
+        unknown = [lang for lang in args.langs if lang not in LANGUAGES]
+        if unknown:
+            parser.error(f"unknown language(s): {', '.join(unknown)}")
+    try:
+        return asyncio.run(amain(args, root))
+    except (SpeechError, ValueError, OSError) as exc:
+        print(f"stopped: {exc}")
+        return 1
