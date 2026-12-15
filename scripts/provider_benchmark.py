@@ -13,7 +13,7 @@ What it can and cannot say:
 - n = 20 synthetic clips (18 for Gnani, 2 not built). One clip either way is 5 points.
 - "Latin landmark" means the extractor found the right landmark written in English letters
   ("school") where the clip's expected card has the native spelling ("स्कूल"). The strict rule
-  counts that as a mismatch; the second count accepts the three words listed in LATIN_SAME.
+  counts that as a mismatch; the second count accepts the words in elevenlive.LATIN_SAME.
 """
 
 import json
@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from saathi.evaluation.demoset import compare_facts, load_clip_set
+from saathi.evaluation.elevenlive import latin_only
 from saathi.facts import extract_facts
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,12 +29,6 @@ DATA = ROOT / "eval/results/provider_benchmark.json"
 REPORT = ROOT / "eval/results/provider_benchmark.md"
 CLIPS = ROOT / "demo/clip_set.json"
 
-# English loanword -> the native spellings the clip cards use for it. Only words seen in the run.
-LATIN_SAME: dict[str, tuple[str, ...]] = {
-    "school": ("स्कूल", "ಸ್ಕೂಲ್", "স্কুল"),
-    "bus stop": ("बस स्टॉप", "বাস স্টপ"),
-    "pharmacy": ("फार्मेसी", "ফার্মেসি"),
-}
 # Scribe's ISO 639-3 answer for each language Saathi asked about.
 ISO3 = {"bn": "ben", "en": "eng", "hi": "hin", "kn": "kan"}
 INTRO = (
@@ -57,20 +52,6 @@ class Scored:
     eleven_diff: list[str]
     gnani: str | None
     gnani_diff: list[str] | None
-
-
-def latin_only(diff: list[str]) -> bool:
-    """True when every difference is a landmark that is the same word in Latin script."""
-    missing = [
-        d.removeprefix("landmark missing: ") for d in diff if d.startswith("landmark missing")
-    ]
-    extra = [d.removeprefix("landmark extra: ") for d in diff if d.startswith("landmark extra")]
-    if not diff or len(missing) + len(extra) != len(diff) or len(missing) != len(extra):
-        return False
-    return all(
-        any(m.startswith(n) for n in LATIN_SAME.get(e, ()))
-        for m, e in zip(missing, extra, strict=True)
-    )
 
 
 def score() -> list[Scored]:

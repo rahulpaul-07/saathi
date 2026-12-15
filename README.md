@@ -154,6 +154,13 @@ it wrote a Kannada clip in Tamil script and every fact was lost. The ElevenLabs 
 always sends the language, which Saathi knows for each speaker. That fix has not been re-measured.
 Not measured for ElevenLabs: latency, cost per turn, noise, real phone audio, the six beta languages.
 
+`scripts/elevenlabs_eval.py` measures the open items through the app's own client: `bench`
+transcribes the same 20 clips with the language sent and with it detected, `latency` times the
+first audio byte for eleven_v3, eleven_multilingual_v2 and eleven_flash_v2_5 in each language, and
+`recordings` scores real phone recordings with both providers on the same file
+([docs/RECORDING_KIT.md](docs/RECORDING_KIT.md)). Each run prices itself and sends nothing without
+`--yes`.
+
 ## Product
 
 How this would be run as a product: who it is for, what it should achieve, and how to test whether it helps. These documents are written by the author and no delivery rider has been interviewed yet, so the problem statement is an assumption until that is done.
