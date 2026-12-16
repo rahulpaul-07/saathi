@@ -1,0 +1,282 @@
+{
+ "date": "2026-12-16",
+ "tts_model": "eleven_v3",
+ "stt_model": "scribe_v1",
+ "rows": [
+  {
+   "id": "bn-street",
+   "lang": "bn",
+   "expected": "cross 2, main 4, gate 3, landmark মন্দির",
+   "forced": "দ্বিতীয় ক্রস, চতুর্থ মেইন, গেট নাম্বার তিন, মন্দিরের কাছে।",
+   "forced_ms": 1739,
+   "forced_diff": [],
+   "auto": "দ্বিতীয় ক্রস, চতুর্থ মেইন, গেট নাম্বার তিন, মন্দিরের কাছে।",
+   "auto_lang": "ben",
+   "auto_ms": 1485,
+   "auto_diff": []
+  },
+  {
+   "id": "bn-apartment",
+   "lang": "bn",
+   "expected": "block 2, floor 3, flat 12",
+   "forced": "ব্লক দুই, তৃতীয় তলা, ফ্ল্যাট বারো।",
+   "forced_ms": 1229,
+   "forced_diff": [],
+   "auto": "Block দুই, তৃতীয় তলা, flat বারো।",
+   "auto_lang": "ben",
+   "auto_ms": 1223,
+   "auto_diff": []
+  },
+  {
+   "id": "bn-correction",
+   "lang": "bn",
+   "expected": "cross 3, main 5, gate 2",
+   "forced": "তৃতীয় cross, পঞ্চম main, gate number চার। দুঃখিত, gate number দুই চার না।",
+   "forced_ms": 1563,
+   "forced_diff": [],
+   "auto": "তৃতীয় cross, পঞ্চম main, gate number চার। দুঃখিত, gate number দুই, চার না।",
+   "auto_lang": "ben",
+   "auto_ms": 1624,
+   "auto_diff": []
+  },
+  {
+   "id": "bn-mixed",
+   "lang": "bn",
+   "expected": "cross 4, main 3, gate 1, landmark স্কুল",
+   "forced": "ভাই, 4th Cross, 3rd Main, Gate Number 1, স্কুলের সামনে।",
+   "forced_ms": 1286,
+   "forced_diff": [],
+   "auto": "भाई, Fourth Cross, Third Main, Gate Number One, स्कूल के सामने।",
+   "auto_lang": "hin",
+   "auto_ms": 1045,
+   "auto_diff": [
+    "landmark missing: স্কুল"
+   ]
+  },
+  {
+   "id": "bn-landmark",
+   "lang": "bn",
+   "expected": "gate 5, landmark বাস স্টপ, landmark ফার্মেসি",
+   "forced": "গেট নম্বর পাঁচ, বাস স্টপের সামনে, ফার্মেসির পিছনে।",
+   "forced_ms": 1427,
+   "forced_diff": [],
+   "auto": "गेट नंबर 5, bus stop के सामने, pharmacy के पीछे।",
+   "auto_lang": "hin",
+   "auto_ms": 1291,
+   "auto_diff": [
+    "gate: expected 5, heard None",
+    "landmark missing: বাস স্টপ",
+    "landmark missing: ফার্মেসি"
+   ]
+  },
+  {
+   "id": "en-street",
+   "lang": "en",
+   "expected": "cross 2, main 4, gate 3, landmark temple",
+   "forced": "Second cross, fourth main, gate number three, near the temple.",
+   "forced_ms": 1256,
+   "forced_diff": [],
+   "auto": "Second cross, fourth main, gate number three, near the temple.",
+   "auto_lang": "eng",
+   "auto_ms": 800,
+   "auto_diff": []
+  },
+  {
+   "id": "en-apartment",
+   "lang": "en",
+   "expected": "block 2, floor 3, flat 12",
+   "forced": "Block 2, third floor, flat 12.",
+   "forced_ms": 1001,
+   "forced_diff": [],
+   "auto": "Block 2, 3rd floor, flat 12.",
+   "auto_lang": "eng",
+   "auto_ms": 784,
+   "auto_diff": []
+  },
+  {
+   "id": "en-correction",
+   "lang": "en",
+   "expected": "cross 3, main 5, gate 2",
+   "forced": "Third Cross, Fifth Main, Gate Number 4. Sorry, Gate Number 2, not 4.",
+   "forced_ms": 1448,
+   "forced_diff": [],
+   "auto": "Third Cross, Fifth Main, Gate Number 4. Sorry, Gate Number 2, not 4.",
+   "auto_lang": "eng",
+   "auto_ms": 1231,
+   "auto_diff": []
+  },
+  {
+   "id": "en-mixed",
+   "lang": "en",
+   "expected": "cross 4, main 3, gate 1, landmark school",
+   "forced": "Baya, 4th Cross, 3rd Main, Gate Number 1, opposite the school, okay?",
+   "forced_ms": 1453,
+   "forced_diff": [],
+   "auto": "Bayah, 4th Cross, 3rd Main, Gate Number 1, opposite the school, okay?",
+   "auto_lang": "eng",
+   "auto_ms": 1463,
+   "auto_diff": []
+  },
+  {
+   "id": "en-landmark",
+   "lang": "en",
+   "expected": "gate 5, landmark bus stop, landmark pharmacy",
+   "forced": "Gate number 5, opposite the bus stop, behind the pharmacy.",
+   "forced_ms": 695,
+   "forced_diff": [],
+   "auto": "Gate number 5, opposite the bus stop, behind the pharmacy.",
+   "auto_lang": "eng",
+   "auto_ms": 1160,
+   "auto_diff": []
+  },
+  {
+   "id": "hi-street",
+   "lang": "hi",
+   "expected": "cross 2, main 4, gate 3, landmark मंदिर",
+   "forced": "दूसरे cross, चौथे main, gate number तीन, मंदिर के पास।",
+   "forced_ms": 1585,
+   "forced_diff": [],
+   "auto": "दूसरे cross, चौथे main, gate number तीन, मंदिर के पास।",
+   "auto_lang": "hin",
+   "auto_ms": 1166,
+   "auto_diff": []
+  },
+  {
+   "id": "hi-apartment",
+   "lang": "hi",
+   "expected": "block 2, floor 3, flat 12",
+   "forced": "Block दो, तीसरी मंजिल, Flat 12.",
+   "forced_ms": 1232,
+   "forced_diff": [],
+   "auto": "Block दो, तीसरी मंजिल, flat 12.",
+   "auto_lang": "mar",
+   "auto_ms": 985,
+   "auto_diff": []
+  },
+  {
+   "id": "hi-correction",
+   "lang": "hi",
+   "expected": "cross 3, main 5, gate 2",
+   "forced": "तीसरे cross, पाँचवें main, gate number चार, sorry gate number दो, चार नहीं।",
+   "forced_ms": 1229,
+   "forced_diff": [],
+   "auto": "तीसरे cross, पाँचवें main, gate number चार, sorry, gate number दो, चार नहीं।",
+   "auto_lang": "hin",
+   "auto_ms": 916,
+   "auto_diff": []
+  },
+  {
+   "id": "hi-mixed",
+   "lang": "hi",
+   "expected": "cross 4, main 3, gate 1, landmark स्कूल",
+   "forced": "भैया, Fourth cross, Third Main, Gate Number 1, school के सामने।",
+   "forced_ms": 1005,
+   "forced_diff": [
+    "landmark missing: स्कूल",
+    "landmark extra: school"
+   ],
+   "auto": "भैया, fourth cross, third main, gate number one, school के सामने।",
+   "auto_lang": "hin",
+   "auto_ms": 1257,
+   "auto_diff": [
+    "landmark missing: स्कूल",
+    "landmark extra: school"
+   ]
+  },
+  {
+   "id": "hi-landmark",
+   "lang": "hi",
+   "expected": "gate 5, landmark बस स्टॉप, landmark फार्मेसी",
+   "forced": "Gate number पाँच, bus stop के सामने, pharmacy के पीछे।",
+   "forced_ms": 1237,
+   "forced_diff": [
+    "landmark missing: बस स्टॉप",
+    "landmark missing: फार्मेसी",
+    "landmark extra: bus stop",
+    "landmark extra: pharmacy"
+   ],
+   "auto": "Gate number पाँच, bus stop के सामने, pharmacy के पीछे।",
+   "auto_lang": "hin",
+   "auto_ms": 1187,
+   "auto_diff": [
+    "landmark missing: बस स्टॉप",
+    "landmark missing: फार्मेसी",
+    "landmark extra: bus stop",
+    "landmark extra: pharmacy"
+   ]
+  },
+  {
+   "id": "kn-wrong-translation",
+   "lang": "kn",
+   "expected": "cross 2, main 3, gate 2, landmark ಗಣೇಶ ದೇವಸ್ಥಾನ",
+   "forced": "ನಮ್ಮ ಮನೆ ಎರಡನೇ ಕ್ರಾಸ್, ಮೂರನೇ ಮೇನ್, ಗೇಟ್ ನಂಬರ್ ಎರಡು ಹತ್ತಿರ, ಆಪೋಸಿಟ್ ಗಣೇಶ ದೇವಸ್ಥಾನ.",
+   "forced_ms": 1376,
+   "forced_diff": [],
+   "auto": "ನಮ್ಮ ಮನೆ ಎರಡನೇ ಕ್ರಾಸ್, ಮೂರನೇ ಮೇನ್, ಗೇಟ್ ನಂಬರ್ ಎರಡು ಹತ್ತಿರ, ಆಪೋಸಿಟ್ ಗಣೇಶ ದೇವಸ್ಥಾನ.",
+   "auto_lang": "kan",
+   "auto_ms": 1896,
+   "auto_diff": []
+  },
+  {
+   "id": "kn-apartment",
+   "lang": "kn",
+   "expected": "block 2, floor 3, flat 12",
+   "forced": "Black ಎರಡು ಮೂರನೇ ಮಹಡಿ Flat ಹನ್ನೆರಡು.",
+   "forced_ms": 1002,
+   "forced_diff": [
+    "block: expected 2, heard None"
+   ],
+   "auto": "Black ಎರಡು ಮೂರನೇ ಮಹಡಿ ಫ್ಲಾಟ್ ಹನ್ನೆರಡು.",
+   "auto_lang": "kan",
+   "auto_ms": 1414,
+   "auto_diff": [
+    "block: expected 2, heard None"
+   ]
+  },
+  {
+   "id": "kn-gate-correction",
+   "lang": "kn",
+   "expected": "gate 2",
+   "forced": "ಕ್ಷಮಿಸಿ, ಗೇಟ್ ನಂಬರ್ ಎರಡು.",
+   "forced_ms": 1122,
+   "forced_diff": [],
+   "auto": "ಕ್ಷಮಿಸಿ, ಗೇಟ್ ನಂಬರ್ ಎರಡು.",
+   "auto_lang": "kan",
+   "auto_ms": 835,
+   "auto_diff": []
+  },
+  {
+   "id": "kn-mixed",
+   "lang": "kn",
+   "expected": "cross 4, main 3, gate 1, landmark ಸ್ಕೂಲ್",
+   "forced": "ಅಣ್ಣ, Fourth Cross, Third Main, Gate Number 1, School ಎದುರು.",
+   "forced_ms": 1217,
+   "forced_diff": [
+    "landmark missing: ಸ್ಕೂಲ್",
+    "landmark extra: School"
+   ],
+   "auto": "ಅಣ್ಣ, Fourth Cross, Third Main, Gate Number 1, ಸ್ಕೂಲ್ ಎದುರು.",
+   "auto_lang": "kan",
+   "auto_ms": 1191,
+   "auto_diff": []
+  },
+  {
+   "id": "kn-bakery",
+   "lang": "kn",
+   "expected": "cross 3, main 5, gate 4, landmark ಬೇಕರಿ",
+   "forced": "ಮೂರನೇ ಕ್ರಾಸ್, ಐದನೇ ಮೇನ್, ಗೇಟ್ ನಂಬರ್ ನಾಲ್ಕು, ಬೇಕರಿ ಪಕ್ಕ.",
+   "forced_ms": 1627,
+   "forced_diff": [],
+   "auto": "మూరనే క్రాస్, ఐదనే మెయిన్, గేట్ నెంబర్ నాలుగు, బేకరీ పక్క.",
+   "auto_lang": "tel",
+   "auto_ms": 1633,
+   "auto_diff": [
+    "cross: expected 3, heard None",
+    "gate: expected 4, heard None",
+    "main: expected 5, heard None",
+    "landmark missing: ಬೇಕರಿ"
+   ]
+  }
+ ],
+ "voices": "bn=EXAVITQu4vr4xnSDxMaL,en=EXAVITQu4vr4xnSDxMaL,gu=EXAVITQu4vr4xnSDxMaL,hi=EXAVITQu4vr4xnSDxMaL,kn=EXAVITQu4vr4xnSDxMaL,ml=EXAVITQu4vr4xnSDxMaL,mr=EXAVITQu4vr4xnSDxMaL,pa=EXAVITQu4vr4xnSDxMaL,ta=EXAVITQu4vr4xnSDxMaL,te=EXAVITQu4vr4xnSDxMaL"
+}
