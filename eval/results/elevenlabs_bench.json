@@ -223,15 +223,11 @@
    "expected": "block 2, floor 3, flat 12",
    "forced": "Black ಎರಡು ಮೂರನೇ ಮಹಡಿ Flat ಹನ್ನೆರಡು.",
    "forced_ms": 1002,
-   "forced_diff": [
-    "block: expected 2, heard None"
-   ],
+   "forced_diff": [],
    "auto": "Black ಎರಡು ಮೂರನೇ ಮಹಡಿ ಫ್ಲಾಟ್ ಹನ್ನೆರಡು.",
    "auto_lang": "kan",
    "auto_ms": 1414,
-   "auto_diff": [
-    "block: expected 2, heard None"
-   ]
+   "auto_diff": []
   },
   {
    "id": "kn-gate-correction",

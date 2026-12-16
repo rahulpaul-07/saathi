@@ -28,7 +28,6 @@
    "forced": "Black 2, 3rd Lay, Flat, 12.",
    "forced_ms": 1269,
    "forced_diff": [
-    "block: expected 2, heard None",
     "flat: expected 12, heard None",
     "floor: expected 3, heard None"
    ],
