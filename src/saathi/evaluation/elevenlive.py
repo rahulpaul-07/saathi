@@ -32,7 +32,7 @@ from typing import Any
 import httpx
 
 from saathi.config import Settings
-from saathi.elevenlabs import DEFAULT_VOICES, STT_PATH, TTS_PATH, ElevenLabsClient
+from saathi.elevenlabs import DEFAULT_VOICES, STT_PATH, TTS_PATH, ElevenLabsClient, parse_voices
 from saathi.evaluation.demoset import SetClip, compare_facts, load_clip_set
 from saathi.facts import extract_facts
 from saathi.languages import LANGUAGES
@@ -447,6 +447,31 @@ def recordings_report(rows: Sequence[RecordingRow]) -> str:
     return "\n".join(lines) + "\n"
 
 
+# --- voices -------------------------------------------------------------------------------------
+
+# ElevenLabs' own voices, which every plan may use through the API. Voice Library voices (the
+# defaults in saathi.elevenlabs) need a paid plan there: the free plan answers 402.
+PREFERRED_PREMADE = ("Aria", "Sarah", "Laura", "Alice", "Matilda", "Jessica", "Lily", "Charlotte")
+
+
+def premade_voices(body: dict[str, Any]) -> list[tuple[str, str]]:
+    """(voice_id, name) of the account's premade voices, in the order the API lists them."""
+    return [
+        (str(v["voice_id"]), str(v.get("name", "")))
+        for v in body.get("voices", [])
+        if v.get("category") == "premade" and v.get("voice_id")
+    ]
+
+
+def suggested_voices_line(voices: Sequence[tuple[str, str]], langs: Sequence[str]) -> str:
+    """One premade voice for every language, as a SAATHI_ELEVENLABS_VOICES line."""
+    if not voices:
+        return ""
+    names = {name.split(" ")[0]: vid for vid, name in voices}
+    pick = next((names[n] for n in PREFERRED_PREMADE if n in names), voices[0][0])
+    return "SAATHI_ELEVENLABS_VOICES=" + ",".join(f"{lang}={pick}" for lang in langs)
+
+
 # --- command line -------------------------------------------------------------------------------
 
 
@@ -490,6 +515,20 @@ async def amain(args: argparse.Namespace, root: Path) -> int:
         print("--- manifest.csv ---")
         print(manifest_template(clips, langs, args.speaker), end="")
         return 0
+    if args.command == "voices":
+        http = raw_http(eleven_settings())
+        try:
+            response = await http.get("/v1/voices")
+        finally:
+            await http.aclose()
+        if response.status_code != 200:
+            raise SpeechError(f"voice list error {response.status_code}", response.status_code)
+        premade = premade_voices(response.json())
+        for vid, name in premade:
+            print(f"{vid}  {name}")
+        line = suggested_voices_line(premade, sorted(LANGUAGES))
+        print(f"\nAdd to .env:\n{line}" if line else "no premade voices on this account")
+        return 0
     if args.command == "bench":
         clips = bench_clips(clip_path)
         tts_model = os.environ.get("ELEVENLABS_TTS_MODEL", "eleven_v3")
@@ -527,7 +566,8 @@ async def amain(args: argparse.Namespace, root: Path) -> int:
         settings = eleven_settings()
         http = raw_http(settings)
         try:
-            cells = await run_latency(http, texts, models, args.repeats, DEFAULT_VOICES)
+            voices = {**DEFAULT_VOICES, **parse_voices(settings.elevenlabs_voices)}
+            cells = await run_latency(http, texts, models, args.repeats, voices)
         finally:
             await http.aclose()
         data = {"date": date.today().isoformat(), "repeats": args.repeats,
@@ -576,6 +616,7 @@ def main(argv: list[str] | None = None, *, root: Path) -> int:
             p.add_argument("--models", nargs="+", help=f"default: {' '.join(TTS_MODELS)}")
             p.add_argument("--langs", nargs="+", help=f"default: {' '.join(CORE)}")
             p.add_argument("--repeats", type=int, default=3)
+    sub.add_parser("voices", help="list the premade voices this key may use (free, no credits)")
     sheet = sub.add_parser("sheet", help="print a reading sheet and a manifest.csv template")
     sheet.add_argument("--langs", nargs="+", help=f"default: {' '.join(CORE)}")
     sheet.add_argument("--speaker", default="s1")

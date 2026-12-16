@@ -3,6 +3,7 @@
   uv run --no-sync python scripts/elevenlabs_eval.py bench           price the run, send nothing
   uv run --no-sync python scripts/elevenlabs_eval.py bench --yes     language passed vs detected
   uv run --no-sync python scripts/elevenlabs_eval.py latency --yes   first-byte time per model
+  uv run --no-sync python scripts/elevenlabs_eval.py voices          premade voices this key may use
   uv run --no-sync python scripts/elevenlabs_eval.py sheet --langs kn hi --speaker s1
   uv run --no-sync python scripts/elevenlabs_eval.py recordings --yes
 
