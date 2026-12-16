@@ -110,7 +110,32 @@ async def test_synthesize_uses_the_languages_own_voice_and_returns_a_wav(
     assert wav_duration_s(audio) == pytest.approx(0.5)
     request = route.calls.last.request
     assert request.url.params["output_format"] == "pcm_24000"
-    assert b'"model_id":"eleven_v3"' in request.content.replace(b" ", b"")
+    # Hindi uses Flash: it measured as well as eleven_v3 there, and is faster.
+    assert b'"model_id":"eleven_flash_v2_5"' in request.content.replace(b" ", b"")
+
+
+@respx.mock
+async def test_bengali_and_kannada_keep_eleven_v3(client: ElevenLabsClient) -> None:
+    # Flash audio in these two was not understood on 0 of 10 clips (2026-12-16).
+    for lang in ("bn", "kn"):
+        route = tts_route(DEFAULT_VOICES[lang]).mock(
+            return_value=httpx.Response(200, content=pcm(0.1))
+        )
+        await client.synthesize("x", f"{lang}-IN", "v")
+        assert b'"model_id":"eleven_v3"' in route.calls.last.request.content.replace(b" ", b"")
+    assert client.model_for("en-IN") == client.model_for("hi") == "eleven_flash_v2_5"
+    assert client.model_for("ta-IN") == "eleven_v3"  # not measured with Flash: the safe default
+
+
+def test_tts_model_override_per_language(sleeps: Sleeps) -> None:
+    client = ElevenLabsClient(
+        settings(SAATHI_ELEVENLABS_TTS_MODELS="hi=eleven_v3,ta=eleven_flash_v2_5"), sleep=sleeps
+    )
+    assert client.model_for("hi-IN") == "eleven_v3"
+    assert client.model_for("ta-IN") == "eleven_flash_v2_5"
+    assert client.model_for("en-IN") == "eleven_flash_v2_5"
+    with pytest.raises(ValueError, match="SAATHI_ELEVENLABS_TTS_MODELS"):
+        ElevenLabsClient(settings(SAATHI_ELEVENLABS_TTS_MODELS="kn"), sleep=sleeps)
 
 
 @respx.mock

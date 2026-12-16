@@ -1182,6 +1182,7 @@ Choices in the client, each with the reason:
   nothing. Library voices may need a paid ElevenLabs plan through the API; this was not checked.
 - eleven_v3 as the default speech model because the benchmark clips were made with it. For a live
   turn eleven_flash_v2_5 is the latency choice, but its Indian-language coverage was not checked.
+  (Checked on 2026-12-16, see the next section: Flash is now used for English and Hindi only.)
 
 What the benchmark can and cannot claim (eval/results/provider_benchmark.md). Each provider spoke
 and transcribed its own clips, so a failure can come from either step; n = 20 and 18. The ElevenLabs
@@ -1194,3 +1195,37 @@ For the author to decide
   speaker's script before they reach the card.
 - Whether to route by language (for example English and code-mixed turns to Scribe) once a run with
   the language sent exists.
+
+## Text to speech model per language, and "Black" read as block (2026-12-16)
+
+Measured through the app's client with `scripts/elevenlabs_eval.py` (results in eval/results,
+files `elevenlabs_*`): the same 20 core clips, one premade voice for every language, Scribe with
+the language sent.
+
+Decision: Flash (eleven_flash_v2_5) for English and Hindi, eleven_v3 for every other language
+(`saathi.elevenlabs.DEFAULT_TTS_MODELS`, overridable with `SAATHI_ELEVENLABS_TTS_MODELS`).
+- Why not Flash everywhere: Scribe understood its Bengali and Kannada audio on 0 of 10 clips
+  against 10 of 10 for eleven_v3 (Latin-script landmarks counted) on the same text, voice and
+  recogniser. Flash's documented 32
+  languages do not include either; the API returned 200 and audio anyway, so the failure is silent
+  and would have reached riders as garbled speech.
+- Why not eleven_v3 everywhere: Flash starts speaking in about 190 ms against 570-690 ms and
+  finishes a sentence in under 0.4 s against 1.5-4.4 s, and it matched eleven_v3 on all 10 English
+  and Hindi clips. The rider waits less on the two languages that carry most code-mixed speech.
+- Tamil is on Flash's list but stays on eleven_v3 until measured: a documented language is not a
+  measured one, which is the point of this entry.
+- Rejected: eleven_multilingual_v2 as a middle ground. It is not faster than Flash, and its 29
+  languages do not include Bengali or Kannada either (its latency numbers for them describe
+  unsupported requests).
+
+"Black" followed by a number now counts as a block. Scribe wrote spoken "block" as "Black" in
+Kannada on two different voices and in Bengali once. A trigger in Saathi only produces a fact when a
+number follows, so "black gate" and "black car" still produce nothing. This was found on the
+benchmark clips and fixed after seeing them, so the re-scored numbers are optimistic by one clip;
+the recordings run is the check on unseen audio.
+
+For the author to decide
+- Whether to try eleven_v3's conversational variant or a newer model for Bengali and Kannada, where
+  the rider still waits 1.5-4.4 s for the sentence.
+- Whether to stream text to speech in the app (the latency run used the streaming endpoint; the app
+  waits for the whole clip).

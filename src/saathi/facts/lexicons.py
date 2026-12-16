@@ -61,7 +61,9 @@ EN = Lexicon(
         floor="floor floors storey storeys",  # "4 floors": what a translation of "4th floor" gives
         cross="cross",
         main="main",
-        block="block tower wing",
+        # "black": Scribe wrote spoken "block" as "Black" in Kannada and Bengali sentences
+        # (eval/results/elevenlabs_bench*.md). A trigger only counts when a number follows it.
+        block="block black tower wing",
         flat="flat house",
     ),
     landmark_before=phrases(

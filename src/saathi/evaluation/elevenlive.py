@@ -643,6 +643,8 @@ async def amain(args: argparse.Namespace, root: Path) -> int:
         tts_model = os.environ.get("ELEVENLABS_TTS_MODEL", "eleven_v3")
         if not confirm(bench_plan(clips, tts_model, args.forced_only), args.yes):
             return 0
+        # One model for every clip, whatever the app's per-language choice is.
+        os.environ["SAATHI_ELEVENLABS_TTS_MODELS"] = ",".join(f"{c}={tts_model}" for c in CORE)
         settings = eleven_settings()
         tts_model = settings.elevenlabs_tts_model
         eleven, http = ElevenLabsClient(settings), raw_http(settings)

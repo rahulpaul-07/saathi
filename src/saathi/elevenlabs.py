@@ -52,6 +52,16 @@ DEFAULT_VOICES: dict[str, str] = {
 }
 
 
+# Text to speech model per language. eleven_flash_v2_5 starts speaking in about 190 ms against
+# 570-690 ms for eleven_v3 and finishes a sentence in 260-390 ms against 1.5-4.4 s, but on
+# 2026-12-16 Scribe understood its Bengali and Kannada audio on 0 of 10 clips (eleven_v3: 10 of 10,
+# eval/results/elevenlabs_bench*.md). The API accepted those requests without an error. So Flash
+# is used only where it measured as well as eleven_v3: English and Hindi (5 of 5 each). Every other
+# language uses Settings.elevenlabs_tts_model; SAATHI_ELEVENLABS_TTS_MODELS overrides per language.
+FAST_TTS_MODEL = "eleven_flash_v2_5"
+DEFAULT_TTS_MODELS: dict[str, str] = {"en": FAST_TTS_MODEL, "hi": FAST_TTS_MODEL}
+
+
 class ElevenLabsError(SpeechError):
     """ElevenLabs API failure. `status` is the upstream HTTP status, 0 for transport errors."""
 
@@ -61,15 +71,16 @@ def base_language(language_code: str) -> str:
     return language_code.split("-", 1)[0].lower()
 
 
-def parse_voices(spec: str) -> dict[str, str]:
-    """ "kn=abc,hi=def" -> {"kn": "abc", "hi": "def"}. Blank entries are ignored."""
+def parse_voices(spec: str, setting: str = "SAATHI_ELEVENLABS_VOICES") -> dict[str, str]:
+    """ "kn=abc,hi=def" -> {"kn": "abc", "hi": "def"}. Blank entries are ignored. Also reads
+    SAATHI_ELEVENLABS_TTS_MODELS, which has the same shape (`setting` names it in errors)."""
     voices: dict[str, str] = {}
     for item in spec.split(","):
         if not item.strip():
             continue
         language, sep, voice = item.partition("=")
         if not sep or not language.strip() or not voice.strip():
-            raise ValueError(f"bad SAATHI_ELEVENLABS_VOICES entry: {item.strip()!r}")
+            raise ValueError(f"bad {setting} entry: {item.strip()!r}")
         voices[language.strip()] = voice.strip()
     return voices
 
@@ -103,6 +114,10 @@ class ElevenLabsClient:
         self._before_attempt = before_attempt
         self._stt_model = settings.elevenlabs_stt_model
         self._tts_model = settings.elevenlabs_tts_model
+        self._tts_models = {
+            **DEFAULT_TTS_MODELS,
+            **parse_voices(settings.elevenlabs_tts_models, "SAATHI_ELEVENLABS_TTS_MODELS"),
+        }
         self._voices = {**DEFAULT_VOICES, **parse_voices(settings.elevenlabs_voices)}
         self._client = client or httpx.AsyncClient(
             base_url=settings.elevenlabs_base_url,
@@ -119,6 +134,9 @@ class ElevenLabsClient:
             return self._voices[language]
         except KeyError:
             raise ElevenLabsError(f"no ElevenLabs voice configured for {language}") from None
+
+    def model_for(self, language_code: str) -> str:
+        return self._tts_models.get(base_language(language_code), self._tts_model)
 
     async def transcribe(self, audio: bytes, filename: str, language_code: str) -> str:
         response = await self._post(
@@ -155,7 +173,7 @@ class ElevenLabsClient:
         response = await self._post(
             TTS_PATH.format(voice_id=self.voice_for(language_code)),
             params={"output_format": f"pcm_{sample_rate}"},
-            json={"text": text, "model_id": self._tts_model},
+            json={"text": text, "model_id": self.model_for(language_code)},
         )
         wav = pcm_to_wav(response.content, sample_rate)
         # Same loudness treatment as Gnani audio, so switching provider does not change volume.
