@@ -23,11 +23,13 @@ from saathi.evaluation.elevenlive import (
     latin_only,
     main,
     manifest_template,
+    premade_voices,
     read_manifest,
     recordings_report,
     run_bench,
     run_latency,
     run_recordings,
+    suggested_voices_line,
 )
 from saathi.speech import SpeechError
 from wavs import make_wav
@@ -211,3 +213,18 @@ def test_dry_runs_send_nothing(capsys: pytest.CaptureFixture[str]) -> None:
 def test_sheet_rejects_an_unknown_language() -> None:
     with pytest.raises(SystemExit):
         main(["sheet", "--langs", "xx"], root=ROOT)
+
+
+def test_premade_voices_skip_library_voices_and_suggest_one_for_all() -> None:
+    body = {
+        "voices": [
+            {"voice_id": "lib1", "name": "Kannada Narrator", "category": "professional"},
+            {"voice_id": "p1", "name": "Roger - Laid-Back", "category": "premade"},
+            {"voice_id": "p2", "name": "Sarah - Mature", "category": "premade"},
+        ]
+    }
+    voices = premade_voices(body)
+    assert voices == [("p1", "Roger - Laid-Back"), ("p2", "Sarah - Mature")]
+    assert suggested_voices_line(voices, ["hi", "kn"]) == "SAATHI_ELEVENLABS_VOICES=hi=p2,kn=p2"
+    assert suggested_voices_line([("p1", "Roger")], ["kn"]) == "SAATHI_ELEVENLABS_VOICES=kn=p1"
+    assert suggested_voices_line([], ["kn"]) == ""
