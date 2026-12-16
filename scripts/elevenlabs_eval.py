@@ -2,6 +2,9 @@
 
   uv run --no-sync python scripts/elevenlabs_eval.py bench           price the run, send nothing
   uv run --no-sync python scripts/elevenlabs_eval.py bench --yes     language passed vs detected
+  uv run --no-sync python scripts/elevenlabs_eval.py bench --forced-only --yes
+      --tts-model eleven_flash_v2_5                    another model, language passed only
+  uv run --no-sync python scripts/elevenlabs_eval.py report          rescore saved runs, no credits
   uv run --no-sync python scripts/elevenlabs_eval.py latency --yes   first-byte time per model
   uv run --no-sync python scripts/elevenlabs_eval.py voices          premade voices this key may use
   uv run --no-sync python scripts/elevenlabs_eval.py sheet --langs kn hi --speaker s1
