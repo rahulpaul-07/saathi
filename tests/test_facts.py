@@ -358,3 +358,15 @@ def test_every_language_in_the_table_gets_the_universal_layer() -> None:
     assert len(LANGUAGES) == 10
     for code in LANGUAGES:
         assert pairs("gate number 2, 3rd main", code) == [("gate", "2"), ("main", "3")]
+
+
+def test_black_followed_by_a_number_is_a_block() -> None:
+    # Scribe wrote spoken "block" as "Black" in Kannada and Bengali sentences (2026-12-16).
+    facts = extract_facts("Black ಎರಡು ಮೂರನೇ ಮಹಡಿ Flat ಹನ್ನೆರಡು.", "kn")
+    assert [(f.kind, f.value) for f in facts] == [("block", "2"), ("floor", "3"), ("flat", "12")]
+    assert [(f.kind, f.value) for f in extract_facts("black gate number 2", "en")] == [
+        ("gate", "2")
+    ]
+    assert not [
+        f for f in extract_facts("the black car near the temple", "en") if f.kind == "block"
+    ]

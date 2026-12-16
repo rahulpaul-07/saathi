@@ -24,9 +24,12 @@ class Settings(BaseSettings):
     elevenlabs_timeout_s: float = 30.0
     # Scribe is ElevenLabs' speech to text model; the benchmark ran scribe_v1.
     elevenlabs_stt_model: str = "scribe_v1"
-    # eleven_v3 is the model the benchmark clips were made with. eleven_flash_v2_5 is the
-    # low-latency choice for a live turn; check its language list for the target first.
+    # Text to speech model for languages without their own entry. English and Hindi use
+    # eleven_flash_v2_5 (saathi.elevenlabs.DEFAULT_TTS_MODELS): faster, and measured as good there,
+    # but its Bengali and Kannada audio was not understood. Override per language with
+    # SAATHI_ELEVENLABS_TTS_MODELS="kn=eleven_v3,en=eleven_flash_v2_5".
     elevenlabs_tts_model: str = "eleven_v3"
+    elevenlabs_tts_models: str = Field(default="", validation_alias="SAATHI_ELEVENLABS_TTS_MODELS")
     # Optional per-language voice override, "kn=<voice_id>,hi=<voice_id>". Unset languages use the
     # defaults in saathi.elevenlabs.DEFAULT_VOICES.
     elevenlabs_voices: str = Field(default="", validation_alias="SAATHI_ELEVENLABS_VOICES")

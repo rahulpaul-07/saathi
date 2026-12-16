@@ -5,6 +5,15 @@ the reasons for design choices in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## 2026-12-16
 
+- ElevenLabs now picks the speech model per language: eleven_flash_v2_5 for English and Hindi
+  (about 190 ms to first audio, as accurate as eleven_v3 there) and eleven_v3 for the others, where
+  Flash's Bengali and Kannada audio was not understood. `SAATHI_ELEVENLABS_TTS_MODELS` overrides.
+- "Black" followed by a number is read as a block: Scribe writes spoken "block" that way.
+- New results: [elevenlabs_bench.md](eval/results/elevenlabs_bench.md) (language sent 17 of 20
+  exact, detected 15 of 20, same audio), the Flash run, and
+  [elevenlabs_latency.md](eval/results/elevenlabs_latency.md). Field notes for ElevenLabs:
+  [docs/ELEVENLABS_FIELD_NOTES.md](docs/ELEVENLABS_FIELD_NOTES.md).
+
 - `scripts/elevenlabs_eval.py`: live ElevenLabs runs through Saathi's own client. `bench` re-runs
   the 20 core clips with the language sent (as the app does) and detected, on the same audio;
   `latency` times the first audio byte per text to speech model and language; `recordings` scores

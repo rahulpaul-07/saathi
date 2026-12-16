@@ -1,0 +1,198 @@
+{
+ "date": "2026-12-16",
+ "repeats": 3,
+ "cells": [
+  {
+   "model": "eleven_v3",
+   "lang": "bn",
+   "status": 200,
+   "first_byte_ms": [
+    1179,
+    689,
+    633
+   ],
+   "total_ms": [
+    2257,
+    1692,
+    2137
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_v3",
+   "lang": "en",
+   "status": 200,
+   "first_byte_ms": [
+    598,
+    736,
+    675
+   ],
+   "total_ms": [
+    1569,
+    1633,
+    1373
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_v3",
+   "lang": "hi",
+   "status": 200,
+   "first_byte_ms": [
+    566,
+    636,
+    556
+   ],
+   "total_ms": [
+    1635,
+    1465,
+    1482
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_v3",
+   "lang": "kn",
+   "status": 200,
+   "first_byte_ms": [
+    650,
+    593,
+    828
+   ],
+   "total_ms": [
+    2585,
+    4434,
+    4909
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_multilingual_v2",
+   "lang": "bn",
+   "status": 200,
+   "first_byte_ms": [
+    536,
+    309,
+    231
+   ],
+   "total_ms": [
+    592,
+    367,
+    278
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_multilingual_v2",
+   "lang": "en",
+   "status": 200,
+   "first_byte_ms": [
+    304,
+    298,
+    281
+   ],
+   "total_ms": [
+    370,
+    354,
+    349
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_multilingual_v2",
+   "lang": "hi",
+   "status": 200,
+   "first_byte_ms": [
+    244,
+    255,
+    431
+   ],
+   "total_ms": [
+    296,
+    334,
+    486
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_multilingual_v2",
+   "lang": "kn",
+   "status": 200,
+   "first_byte_ms": [
+    377,
+    365,
+    301
+   ],
+   "total_ms": [
+    476,
+    451,
+    375
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_flash_v2_5",
+   "lang": "bn",
+   "status": 200,
+   "first_byte_ms": [
+    192,
+    187,
+    192
+   ],
+   "total_ms": [
+    279,
+    296,
+    275
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_flash_v2_5",
+   "lang": "en",
+   "status": 200,
+   "first_byte_ms": [
+    182,
+    179,
+    201
+   ],
+   "total_ms": [
+    272,
+    241,
+    259
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_flash_v2_5",
+   "lang": "hi",
+   "status": 200,
+   "first_byte_ms": [
+    187,
+    190,
+    192
+   ],
+   "total_ms": [
+    276,
+    260,
+    268
+   ],
+   "error": ""
+  },
+  {
+   "model": "eleven_flash_v2_5",
+   "lang": "kn",
+   "status": 200,
+   "first_byte_ms": [
+    184,
+    203,
+    198
+   ],
+   "total_ms": [
+    507,
+    392,
+    369
+   ],
+   "error": ""
+  }
+ ]
+}

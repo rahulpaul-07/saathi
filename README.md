@@ -130,7 +130,8 @@ observed to produce.
 
 Speech to text and text to speech sit behind one interface (`saathi/speech.py`), with two
 implementations: Gnani (`saathi/gnani.py`, the default) and ElevenLabs (`saathi/elevenlabs.py`, Scribe
-for speech to text, eleven_v3 for speech). `SAATHI_SPEECH_PROVIDER=elevenlabs` switches both steps.
+for speech to text; eleven_v3 for speech, or eleven_flash_v2_5 in English and Hindi).
+`SAATHI_SPEECH_PROVIDER=elevenlabs` switches both steps.
 Translation, fact extraction and every safety layer above are the same for both, and so are the
 public-mode budget, the kill switch and the retry rules.
 
@@ -143,23 +144,48 @@ same audio, and n is small.
 
 | | ElevenLabs | Gnani |
 |---|---|---|
-| Clips with exactly the expected facts | 15 of 20 | 14 of 18 (2 not built: Gnani 504) |
-| Counting a right landmark written in Latin script ("school" for "स्कूल") | 18 of 20 | 14 of 18 |
+| Clips with exactly the expected facts | 16 of 20 | 14 of 18 (2 not built: Gnani 504) |
+| Counting a right landmark written in Latin script ("school" for "स्कूल") | 19 of 20 | 14 of 18 |
 
 They fail differently. Gnani lost English ordinals ("fourth main" came back as "1/4 main" or "mail")
 on three English or code-mixed clips. Scribe wrote English address words in Latin letters inside
-Hindi and Kannada sentences, which the extractor already reads, heard Kannada "block" as "Black"
-once, and with no language given it detected the wrong language on 3 of 20 clips. On one of those
-it wrote a Kannada clip in Tamil script and every fact was lost. The ElevenLabs client therefore
-always sends the language, which Saathi knows for each speaker. That fix has not been re-measured.
-Not measured for ElevenLabs: latency, cost per turn, noise, real phone audio, the six beta languages.
+Hindi and Kannada sentences, which the extractor already reads, and wrote spoken "block" as "Black"
+(the extractor now reads "Black" followed by a number as a block; that fix was made after seeing
+these clips, so the numbers above are re-scored with it and are optimistic by one clip). With no
+language given Scribe detected the wrong language on 3 of 20 clips; on one it wrote a Kannada clip
+in Tamil script and every fact was lost.
 
-`scripts/elevenlabs_eval.py` measures the open items through the app's own client: `bench`
-transcribes the same 20 clips with the language sent and with it detected, `latency` times the
-first audio byte for eleven_v3, eleven_multilingual_v2 and eleven_flash_v2_5 in each language, and
-`recordings` scores real phone recordings with both providers on the same file
-([docs/RECORDING_KIT.md](docs/RECORDING_KIT.md)). Each run prices itself and sends nothing without
-`--yes`.
+### ElevenLabs through the app's own client (2026-12-16)
+
+`scripts/elevenlabs_eval.py` runs the same 20 clips through `ElevenLabsClient`, with one ElevenLabs
+premade voice for every language (the free plan cannot use Voice Library voices through the API,
+so accents are not native). Details and every transcript: [elevenlabs_bench.md](eval/results/elevenlabs_bench.md),
+[elevenlabs_bench_eleven_flash_v2_5.md](eval/results/elevenlabs_bench_eleven_flash_v2_5.md),
+[elevenlabs_latency.md](eval/results/elevenlabs_latency.md).
+
+Sending the language matters. On the same audio, Scribe with the language sent got 17 of 20 exact
+(20 of 20 counting Latin-script landmarks); left to detect it, 15 of 20 (17). Detection was wrong on
+4 of 20: two Bengali clips heard as Hindi lost their landmarks, and a Kannada clip heard as Telugu
+lost every fact. All four were right with the language sent, which is what the app does.
+
+The fastest model is not the right one everywhere:
+
+| Text to speech model | First audio byte | Whole sentence | Scribe understood it (exact, Latin counted) |
+|---|---|---|---|
+| eleven_v3 | 566-689 ms | 1.5-4.4 s | 20 of 20 |
+| eleven_flash_v2_5 | 182-198 ms | 0.26-0.39 s | 10 of 20: en 5, hi 5, bn 0, kn 0 |
+
+Flash does not list Bengali or Kannada among its 32 languages, yet the API returned audio for them
+without an error; the audio was English-accented reading of the script ("Debedi curse, Kirtir man"
+for "দ্বিতীয় ক্রস, চতুর্থ মেইন"). So the app now picks the model per language: Flash for English
+and Hindi, where it matched eleven_v3 on every clip, and eleven_v3 for the rest
+(`SAATHI_ELEVENLABS_TTS_MODELS` overrides). Tamil is on Flash's list but was not measured, so it
+stays on eleven_v3. Latency is from one laptop in Bengaluru, three runs per cell; compare models with
+each other, not with other people's numbers.
+
+Field notes for ElevenLabs from these runs: [docs/ELEVENLABS_FIELD_NOTES.md](docs/ELEVENLABS_FIELD_NOTES.md).
+Still not measured: real phone audio ([docs/RECORDING_KIT.md](docs/RECORDING_KIT.md)), street noise,
+cost per turn, the six beta languages.
 
 ## Product
 

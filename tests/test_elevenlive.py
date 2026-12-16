@@ -17,6 +17,8 @@ from saathi.evaluation.elevenlive import (
     bench_clips,
     bench_plan,
     bench_report,
+    bench_row,
+    bench_stem,
     latency_plan,
     latency_report,
     latency_texts,
@@ -228,3 +230,53 @@ def test_premade_voices_skip_library_voices_and_suggest_one_for_all() -> None:
     assert suggested_voices_line(voices, ["hi", "kn"]) == "SAATHI_ELEVENLABS_VOICES=hi=p2,kn=p2"
     assert suggested_voices_line([("p1", "Roger")], ["kn"]) == "SAATHI_ELEVENLABS_VOICES=kn=p1"
     assert suggested_voices_line([], ["kn"]) == ""
+
+
+def test_latin_landmark_ignores_case() -> None:
+    # Scribe wrote "School" inside one Kannada sentence on 2026-12-16.
+    assert latin_only(["landmark missing: ಸ್ಕೂಲ್", "landmark extra: School"])
+
+
+def test_forced_only_run_prices_and_reports_one_pass() -> None:
+    clips = bench_clips(CLIPS)
+    both, one = bench_plan(clips, "eleven_flash_v2_5"), bench_plan(clips, "eleven_flash_v2_5", True)
+    assert one["calls"] == 40 and one["credits_estimate"] < both["credits_estimate"]
+    clip = next(c for c in clips if c.id == "kn-apartment")
+    row = bench_row(clip, "ಬ್ಲ್ಯಾಕ್ ಎರಡು, ಮೂರನೇ ಮಹಡಿ, ಫ್ಲಾಟ್ ಹನ್ನೆರಡು", 900)
+    report = bench_report([row], "eleven_flash_v2_5", "scribe_v1", "2026-12-16", "kn=abc")
+    assert "Language detected" not in report
+    assert "one premade voice (abc) for every language" in report
+    assert (
+        "What Scribe wrote on the misses:" in report
+        and "- kn-apartment (language passed)" in report
+    )
+
+
+def test_each_tts_model_gets_its_own_results_file() -> None:
+    assert bench_stem("eleven_v3") == "elevenlabs_bench"
+    assert bench_stem("eleven_flash_v2_5") == "elevenlabs_bench_eleven_flash_v2_5"
+
+
+def test_report_rescores_a_saved_run_offline(tmp_path: Path) -> None:
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo/clip_set.json").write_bytes(CLIPS.read_bytes())
+    results = tmp_path / "eval/results"
+    results.mkdir(parents=True)
+    clip = next(c for c in bench_clips(CLIPS) if c.id == "kn-mixed")
+    heard = "ಅಣ್ಣ, ಫೋರ್ತ್ ಕ್ರಾಸ್, ಥರ್ಡ್ ಮೇನ್, ಗೇಟ್ ನಂಬರ್ ಒನ್, School ಎದುರು."
+    saved = {
+        "date": "2026-12-16",
+        "tts_model": "eleven_v3",
+        "stt_model": "scribe_v1",
+        "voices": "kn=abc",
+        "rows": [
+            {"id": clip.id, "forced": heard, "forced_ms": 1, "auto": clip.text,
+             "auto_lang": "kan", "auto_ms": 1}
+        ],
+    }  # fmt: skip
+    (results / "elevenlabs_bench.json").write_text(json.dumps(saved), "utf-8")
+    with respx.mock(assert_all_called=False) as mock:
+        assert main(["report"], root=tmp_path) == 0
+        assert not mock.calls
+    report = (results / "elevenlabs_bench.md").read_text("utf-8")
+    assert "| Counting a right landmark in Latin script | 1 of 1 | 1 of 1 |" in report
